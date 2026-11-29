@@ -283,7 +283,7 @@ function renderStmt(){
  </div></div>
  <div class="card" id="stmtCard">
   <div class="stmt-head"><h2>كشف حساب ${isC?'مقاول':isS?'سراكي':'مورد'}</h2>
-   <div><b>${esc(p.name)}</b> — كود ${esc(p.code)}${p.works?` — ${esc(p.works)}`:''}${p.sec?` — ${esc(p.sec)}`:''}</div>
+   <div><b>${esc(p.name)}</b> — كود ${esc(p.code)}${p.works?` — ${esc(p.works)}`:''}${p.sec?` — ${esc(p.sec)}`:''}${p.excluded?` <span class="chip no">مستبعد من المستحقات${p.exclNote?`: ${esc(p.exclNote)}`:''}</span>`:''}</div>
    <div class="mut">${stmtProj?esc(projName(stmtProj)):partyProjects(p).map(x=>esc(projName(x))).join('، ')} · حتى ${new Date().toLocaleDateString('ar-EG')}</div></div>
   <div class="grid ${isC?'c4':'c4'}" style="margin-bottom:12px">
   ${isC?`<div class="kpi"><div class="l">إجمالي المستخلصات</div><div class="v">${fmt(T.certs)}</div>${T.vat?`<div class="mut" style="font-size:11px">+ ض.ق.م ${fmt(T.vat)}</div>`:''}</div>
@@ -322,8 +322,9 @@ function editParty(id){const p=party(id);const isC=p.type==='contractor',isS=p.t
  openDlg('تعديل: '+p.name,`<div class="frow c2"><div><label>الكود</label><input id="f_code" value="${esc(p.code)}"></div><div><label>الاسم</label><input id="f_name" value="${esc(p.name)}"></div></div>
  <div class="frow c2"><div><label>الأعمال</label><input id="f_works" value="${esc(p.works||'')}"></div><div><label>القسم / ملاحظة</label><input id="f_sec" value="${esc(p.sec||'')}"></div></div>
  ${isC||isS?`<div class="frow c2"><div><label>النوع</label><select id="f_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${p.role===k?'selected':''}>${v}</option>`).join('')}</select></div></div>`:''}
+ <div class="frow c2"><div><label>مستبعد من المستحقات؟</label><select id="f_excl"><option value="">لا</option><option value="1" ${p.excluded?'selected':''}>نعم</option></select></div><div><label>سبب الاستبعاد</label><input id="f_excln" value="${esc(p.exclNote||'')}"></div></div>
  <div class="bar"><button class="btn" onclick="updParty('${id}')">حفظ</button><span class="sp"></span><button class="btn danger" onclick="if(confirm('حذف الطرف وكل حركاته؟'))delParty('${id}')">حذف الطرف</button></div>`)}
-function updParty(id){const p=party(id);p.code=f_code.value.trim();p.name=f_name.value.trim();p.works=f_works.value.trim();p.sec=f_sec.value.trim();if(f_role)p.role=f_role.value;save();dlg.close();render()}
+function updParty(id){const p=party(id);p.code=f_code.value.trim();p.name=f_name.value.trim();p.works=f_works.value.trim();p.sec=f_sec.value.trim();if(f_role)p.role=f_role.value;p.excluded=f_excl.value==='1';p.exclNote=f_excln.value.trim();save();dlg.close();render()}
 function delParty(id){S.txns=S.txns.filter(t=>t.partyId!==id);S.parties=S.parties.filter(p=>p.id!==id);if(stmtPid===id)stmtPid='';save();dlg.close();render()}
 function addCert(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('مستخلص جديد — '+p.name,`<div class="frow c3">
@@ -454,7 +455,9 @@ function renderReports(){
  const depRows=Object.entries(deps).sort((a,b)=>b[1].net-a[1].net);
  const notRaised=S.txns.filter(t=>t.kind==='order'&&(t.inv||0)<t.amount);
  const viaExt=S.txns.filter(t=>t.kind==='order'&&(t.inv||0)>0&&t.note&&t.note.includes('عن طريق'));
- const dueList=S.parties.map(p=>{const t=p.type==='contractor'?cTotals(pTx(p.id)):p.type==='supplier'?sTotals(pTx(p.id)):sarTotals(pTx(p.id));return{p,bal:t.bal}}).filter(x=>x.bal>0.005).sort((a,b)=>b.bal-a.bal);
+ const dueAll=S.parties.map(p=>{const t=p.type==='contractor'?cTotals(pTx(p.id)):p.type==='supplier'?sTotals(pTx(p.id)):sarTotals(pTx(p.id));return{p,bal:t.bal}});
+ const dueList=dueAll.filter(x=>x.bal>0.005&&!x.p.excluded).sort((a,b)=>b.bal-a.bal);
+ const exclDue=dueAll.filter(x=>x.bal>0.005&&x.p.excluded).sort((a,b)=>b.bal-a.bal);
  const costOf=p=>{const tx=pTx(p.id);return p.type==='contractor'?cTotals(tx).net:p.type==='supplier'?sTotals(tx).ord:sarTotals(tx).madin};
  const items=S.parties.map(p=>({p,c:costOf(p)})).filter(x=>x.c>0.005).sort((a,b)=>b.c-a.c);
  const top5=items.slice(0,5),low5=items.slice(-5).reverse();
@@ -478,7 +481,8 @@ function renderReports(){
  ${custRows.map(x=>`<tr><td><b>${esc(x.pr)}</b></td><td class="num"><b>${fmt(x.b)}</b></td><td>${x.b>0?'<span class="chip part">عهدة قائمة معاه (لنا)</span>':'<span class="chip no">مستحق له (علينا)</span>'}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">لا توجد عهد قائمة</td></tr>'}
  </table>
  ${mkWho(ct,cTotals,t=>t.net,'#1d4ed8','مقاولين')}
- ${mkWho(st,sTotals,t=>t.ord,'#7c3aed','موردين')}
+ ${mkWho(st.filter(p=>!p.excluded),sTotals,t=>t.ord,'#7c3aed','موردين')}
+ ${st.some(p=>p.excluded)?`<div class="mut" style="margin-top:4px">مستبعد من المستحقات (${st.filter(p=>p.excluded).length}): ${st.filter(p=>p.excluded).map(p=>`${esc(p.name)}${p.exclNote?` — ${esc(p.exclNote)}`:''}`).join(' · ')}</div>`:''}
  ${mkWho(sk,sarTotals,t=>t.madin,'#0f766e','سراكي')}
  </div>`;
  const oRow=t=>{const sp=party(t.partyId);return `<tr><td>${t.date}</td><td><b>${esc(sp?sp.name:'')}</b></td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(t.inv||0)}</td><td class="num">${fmt(t.amount-(t.inv||0))}</td><td class="mut">${esc(t.note||'')}</td></tr>`};
@@ -533,7 +537,8 @@ function renderReports(){
  <div style="overflow-x:auto"><table><tr><th>النوع</th><th>الاسم</th><th>الرصيد المستحق</th></tr>
  ${dueList.map(x=>`<tr><td>${typ[x.p.type]}</td><td><b>${esc(x.p.name)}</b></td><td class="num"><b>${fmt(x.bal)}</b></td></tr>`).join('')||'<tr><td colspan="3" class="empty">لا توجد أرصدة مستحقة</td></tr>'}
  <tr class="ttl"><td colspan="2">الإجمالي</td><td class="num"><b>${fmt(dueList.reduce((s,x)=>s+x.bal,0))}</b></td></tr>
- </table></div></div>
+ </table></div>
+ ${exclDue.length?`<div class="mut" style="margin-top:6px">مستبعد من المستحقات (${exclDue.length}): ${exclDue.map(x=>`${esc(x.p.name)} (${fmt(x.bal)}${x.p.exclNote?` — ${esc(x.p.exclNote)}`:''})`).join(' · ')}</div>`:''}</div>
  <div class="card"><h2>أعلى وأقل بنود الصرف</h2><div class="grid c2">
  <div><table><tr><th colspan="3">الأعلى صرفاً</th></tr><tr><th>النوع</th><th>الاسم</th><th>التكلفة</th></tr>
  ${top5.map(x=>`<tr><td>${typ[x.p.type]}</td><td><b>${esc(x.p.name)}</b></td><td class="num">${fmt(x.c)}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">—</td></tr>'}</table></div>
