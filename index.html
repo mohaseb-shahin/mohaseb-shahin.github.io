@@ -631,14 +631,36 @@ function renderReports(){
  <table><tr><th>الاسم</th><th>العهدة القائمة</th></tr>
  ${persons.map(pr=>`<tr><td><b>${esc(pr)}</b></td><td class="num"><b>${fmt(custBal(pr))}</b></td></tr>`).join('')||'<tr><td colspan="2" class="empty">لا توجد عهد</td></tr>'}
  </table></div>`}
+function autoAlerts(){
+ const E=0.5,pTx=pid=>S.txns.filter(t=>t.partyId===pid),A=[];
+ const sup=[],con=[],notr=[];
+ S.parties.forEach(p=>{const tx=pTx(p.id);
+  if(p.type==='supplier'){const t=sTotals(tx);if(t.bal>E&&!p.excluded)sup.push({p,v:t.bal});if(t.notInv>E&&!p.excluded)notr.push({p,v:t.notInv})}
+  else if(p.type==='contractor'){const t=cTotals(tx);if(t.bal>E)con.push({p,v:t.bal})}
+  else{const t=sarTotals(tx);if(t.bal>E)con.push({p,v:t.bal,sk:1})}});
+ const by=a=>a.sort((x,y)=>y.v-x.v);
+ const persons=[...new Set(S.custody.map(c=>c.person))].map(n=>({n,v:S.custody.filter(c=>c.person===n).reduce((s,c)=>s+(c.kind==='give'?c.amount:-c.amount),0)}));
+ return[
+  {k:'sup',ic:'🟪',t:'موردون نحن مدينون لهم (مستحقات)',rows:by(sup).map(x=>({l:x.p.name,s:x.p.code,v:x.v,pid:x.p.id}))},
+  {k:'con',ic:'🟦',t:'مقاولون وسراكي نحن مدينون لهم',rows:by(con).map(x=>({l:x.p.name,s:(x.sk?'سراكي · ':'')+x.p.code,v:x.v,pid:x.p.id}))},
+  {k:'notr',ic:'🧾',t:'فواتير لم ترفع بعد (موردون)',rows:by(notr).map(x=>({l:x.p.name,s:x.p.code,v:x.v,pid:x.p.id}))},
+  {k:'cust',ic:'🟧',t:'عهدة قائمة (عند الأشخاص لنا)',rows:persons.filter(x=>x.v>E).sort((a,b)=>b.v-a.v).map(x=>({l:x.n,v:x.v}))},
+  {k:'cneg',ic:'🟩',t:'تسوية زائدة (لهم عندنا)',rows:persons.filter(x=>x.v<-E).sort((a,b)=>a.v-b.v).map(x=>({l:x.n,v:-x.v}))}
+ ]}
+function autoAlertsSummary(){const g=autoAlerts().filter(x=>x.rows.length);if(!g.length)return '';
+ return `<div class="card" style="border-right:4px solid #b45309;cursor:pointer" onclick="go('alerts')"><h2 style="color:#b45309">🔔 تنبيهات تلقائية</h2><div class="mut" style="color:inherit">${g.map(x=>`${x.ic} ${x.t}: <b>${x.rows.length}</b>`).join(' &nbsp;·&nbsp; ')}</div></div>`}
+function autoAlertsHTML(){const g=autoAlerts();
+ return `<div class="card"><h2>🔔 تنبيهات تلقائية <span class="mut">(تظهر وتختفي وحدها حسب الأرصدة)</span></h2>
+ ${g.map(x=>`<div class="sec">${x.ic} ${x.t} (${x.rows.length})</div>${x.rows.length?`<div style="overflow-x:auto"><table>${x.rows.map(r=>`<tr><td><b>${esc(r.l)}</b>${r.s?` <span class="mut">${esc(r.s)}</span>`:''}</td><td class="num"><b>${fmt(r.v)}</b></td><td class="noprint">${r.pid?`<button class="btn sm ghost" onclick="stmtPid='${r.pid}';go('stmt')">كشف</button>`:''}</td></tr>`).join('')}</table></div>`:'<div class="empty" style="padding:6px">لا يوجد ✓</div>'}`).join('')}
+ <div class="mut" style="margin-top:8px">الموردون المستبعدون من المستحقات لا يظهرون هنا. المقاولون بدون مستخلصات لا يُحسبون مستحقين.</div></div>`}
 function alertsList(){return (S.alerts||[]).filter(a=>!a.done).sort((a,b)=>(a.date||'9999')<(b.date||'9999')?-1:1)}
-function alertsHTML(){const l=alertsList();if(!l.length)return '';
+function alertsHTML(){const l=alertsList();const au=autoAlertsSummary();if(!l.length)return au;
  const t=today();
- return `<div class="card" style="border-right:4px solid #b91c1c"><h2 style="color:#b91c1c">⏰ تنبيهات مفتوحة (${l.length})</h2>
+ return au+`<div class="card" style="border-right:4px solid #b91c1c"><h2 style="color:#b91c1c">⏰ تنبيهات مفتوحة (${l.length})</h2>
  ${l.map(a=>{const od=a.date&&a.date<=t;return `<div class="bar" style="border-bottom:1px solid #eee;padding:6px 0"><span>${od?'🔴':'🟡'} <b>${esc(a.text)}</b>${a.date?` <span class="mut">— ${a.date}${od?' (مستحق)':''}</span>`:''}</span><span class="sp"></span><button class="btn sm noprint" onclick="doneAlert('${a.id}')">تم</button></div>`}).join('')}</div>`}
 function renderAlerts(){
  const l=[...(S.alerts||[])].sort((a,b)=>(a.done?1:0)-(b.done?1:0)||((a.date||'9999')<(b.date||'9999')?-1:1));
- main.innerHTML=`<div class="card"><div class="bar"><h2 style="margin:0">التنبيهات</h2><span class="sp"></span><button class="btn" onclick="addAlert()">+ تنبيه جديد</button></div>
+ main.innerHTML=autoAlertsHTML()+`<div class="card"><div class="bar"><h2 style="margin:0">تنبيهات يدوية</h2><span class="sp"></span><button class="btn" onclick="addAlert()">+ تنبيه جديد</button></div>
  <table><tr><th>التنبيه</th><th>التاريخ</th><th>الحالة</th><th></th></tr>
  ${l.map(a=>`<tr style="${a.done?'opacity:.5':''}"><td><b>${esc(a.text)}</b></td><td>${a.date||'—'}</td><td>${a.done?'تم':'مفتوح'}</td>
  <td class="noprint">${a.done?'':`<button class="btn sm" onclick="doneAlert('${a.id}')">تم</button> `}<button class="btn sm ghost" onclick="editAlert('${a.id}')">تعديل</button> <button class="btn sm danger" onclick="if(confirm('حذف التنبيه؟')){S.alerts=S.alerts.filter(x=>x.id!=='${a.id}');save();render()}">حذف</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty">لا توجد تنبيهات — أضف أول تنبيه من الزر أعلاه</td></tr>'}
