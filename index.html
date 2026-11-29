@@ -462,6 +462,25 @@ function renderReports(){
  const persons=[...new Set(S.custody.map(c=>c.person))];
  const custBal=pr=>S.custody.filter(c=>c.person===pr).reduce((sc,c)=>sc+(c.kind==='give'?c.amount:-c.amount),0);
  const typ={contractor:'مقاول',supplier:'مورد',saraki:'سراكي'};
+ const mkWho=(list,f,col,label)=>{
+  const rows=list.map(p=>({p,t:f(pTx(p.id))})).filter(x=>Math.abs(x.t.bal)>0.005).sort((a,b)=>b.t.bal-a.t.bal);
+  return `<h2 style="color:${col};font-size:15px;margin:14px 0 6px">${label} (${rows.length})</h2>
+  <div style="overflow-x:auto"><table><tr><th>الاسم</th><th>دائن (ما قدّمه)</th><th>مدين (المدفوع له)</th><th>الرصيد</th><th>الحالة</th></tr>
+  ${rows.map(x=>`<tr><td><b>${esc(x.p.name)}</b></td><td class="num">${fmt(x.t.d)}</td><td class="num">${fmt(x.t.m)}</td><td class="num"><b>${fmt(x.t.bal)}</b></td><td>${x.t.bal>0?'<span class="chip no">مستحق له (علينا)</span>':'<span class="chip ok">مدفوع بالزيادة (لنا)</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">لا يوجد</td></tr>'}
+  <tr class="ttl"><td>الإجمالي</td><td class="num">${fmt(rows.reduce((s2,x)=>s2+x.t.d,0))}</td><td class="num">${fmt(rows.reduce((s2,x)=>s2+x.t.m,0))}</td><td class="num"><b>${fmt(rows.reduce((s2,x)=>s2+x.t.bal,0))}</b></td><td></td></tr>
+  </table></div>`};
+ const custRows=persons.map(pr=>({pr,b:custBal(pr)})).filter(x=>Math.abs(x.b)>0.005).sort((a,b)=>b.b-a.b);
+ const whoHTML=`<div class="card"><h2>من ليه فلوس ومن عليه فلوس</h2>
+ <div class="mut" style="margin-bottom:8px">الرصيد = دائن (مستخلصات / أوامر توريد / مدين سراكي) − مدين (الدفعات). <b>موجب = مستحق للطرف (علينا)</b> · <b>سالب = مدفوع بالزيادة (لنا عنده)</b><br>
+ الألوان: <span class="chip" style="background:#b45309;color:#fff">عهد</span> <span class="chip" style="background:#1d4ed8;color:#fff">مقاولين</span> <span class="chip" style="background:#7c3aed;color:#fff">موردين</span> <span class="chip" style="background:#0f766e;color:#fff">سراكي</span></div>
+ <h2 style="color:#b45309;font-size:15px;margin:6px 0">أصحاب العهد (${custRows.length}) — إجمالي العهد القائمة: ${fmt(custG-custS)}</h2>
+ <table><tr><th>الاسم</th><th>العهدة القائمة</th><th>الحالة</th></tr>
+ ${custRows.map(x=>`<tr><td><b>${esc(x.pr)}</b></td><td class="num"><b>${fmt(x.b)}</b></td><td>${x.b>0?'<span class="chip part">عهدة قائمة معاه (لنا)</span>':'<span class="chip no">مستحق له (علينا)</span>'}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">لا توجد عهد قائمة</td></tr>'}
+ </table>
+ ${mkWho(ct,t=>({d:t.net,m:t.pays,bal:t.bal}),'#1d4ed8','مقاولين')}
+ ${mkWho(st,t=>({d:t.ord,m:t.pays,bal:t.bal}),'#7c3aed','موردين')}
+ ${mkWho(sk,t=>({d:t.madin,m:t.pays,bal:t.bal}),'#0f766e','سراكي')}
+ </div>`;
  const oRow=t=>{const sp=party(t.partyId);return `<tr><td>${t.date}</td><td><b>${esc(sp?sp.name:'')}</b></td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(t.inv||0)}</td><td class="num">${fmt(t.amount-(t.inv||0))}</td><td class="mut">${esc(t.note||'')}</td></tr>`};
  main.innerHTML=`
  <div class="card noprint"><div class="bar"><h2 style="margin:0">تقارير الإدارة</h2><span class="sp"></span><button class="btn" onclick="window.print()">🖨 طباعة</button></div></div>
@@ -476,6 +495,7 @@ function renderReports(){
   <div class="kpi"><div class="l">مدفوع عن طريق السراكي</div><div class="v">${fmt(SR.pays)}</div></div>
   <div class="kpi amb"><div class="l">العهد القائمة</div><div class="v">${fmt(custG-custS)}</div></div>
  </div></div>
+ ${whoHTML}
  <div class="card"><h2>ربحية المشاريع وتوزيع الصرف (مقاولين / مواد / سراكي)</h2>
  <div class="mut noprint" style="margin-bottom:8px">أدخل قيمة العقد لأي مشروع ليظهر الربح أو الخسارة (تُحفظ تلقائياً). التكلفة = صافي مستخلصات المقاولين + أوامر التوريد + مدين السراكي.</div>
  <div style="overflow-x:auto"><table>
