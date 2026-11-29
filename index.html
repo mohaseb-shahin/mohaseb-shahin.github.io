@@ -72,7 +72,7 @@ a{color:var(--pri)}
 .sinfo div{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px}.sinfo b{display:block;font-size:14px;margin-top:2px}
 .sfinal{display:flex;justify-content:space-between;align-items:center;background:#fef3c7;border:2px solid #b45309;border-radius:10px;padding:12px 16px;margin-top:12px;font-size:16px;font-weight:800}
 .sfinal .n{direction:ltr;font-size:22px;color:#b91c1c}
-.ssign{display:none;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px;font-size:13px;text-align:center}
+.ssign{display:none;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:40px;font-size:13px;text-align:center}
 .ssign div{border-top:1px solid #333;padding-top:6px}
 #stmtCard table tr:nth-child(even) td{background:#f8fafc}
 #stmtCard th{background:#0f766e;color:#fff}
@@ -367,14 +367,20 @@ function renderStmt(){
    <div class="kpi red"><div class="l">الرصيد (أوامر − دفعات ${fmt(T.pays)})</div><div class="v">${fmt(T.bal)}</div>${T.adj?`<div class="mut" style="font-size:11px">شامل تسويات: ${fmt(T.adj)}</div>`:''}</div>`}
   </div>
   ${isC&&Object.keys(dedSum).length?`<div class="sec">ملخص الاستقطاعات</div><div class="mut" style="margin-bottom:10px">${Object.entries(dedSum).map(([k,v])=>`${esc(k)}: <b>${fmt(v)}</b>`).join(' · ')}</div>`:''}
-  <div style="overflow-x:auto"><table>
+  <div class="noprint" style="overflow-x:auto"><table>
   ${isC?'<tr><th>التاريخ</th><th>البيان</th><th>المشروع</th><th>مستخلص</th><th>استقطاعات</th><th>دفعة</th><th>الرصيد</th><th></th></tr>'
       :isS?'<tr><th>التاريخ</th><th>البيان</th><th>المشروع</th><th>مدين</th><th>دفعة سراكي</th><th>الرصيد</th><th></th></tr>'
       :'<tr><th>التاريخ</th><th>البيان</th><th>المشروع</th><th>أمر توريد</th><th>دفعة</th><th>الرصيد</th><th></th></tr>'}
   ${rows||`<tr><td colspan="8" class="empty">لا توجد حركات بعد — أضف ${isC?'مستخلصاً':isS?'مدين':'أمر توريد'} أو دفعة من الأزرار أعلاه</td></tr>`}
   </table></div>
+  ${isC||isS?'':`<div class="card" style="margin-top:12px;padding:12px;border:1px solid var(--line)"><div class="grid c2"><div class="kpi amb"><div class="l">فواتير لم يتم رفعها</div><div class="v">${fmt(T.notInv)}</div></div>
+   <div><label>ملاحظات (سبب عدم رفع الفواتير)</label><textarea class="noprint" rows="2" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font-family:inherit" onchange="party('${p.id}').niNote=this.value.trim();save()">${esc(p.niNote||'')}</textarea><div class="print-only" style="white-space:pre-wrap">${esc(p.niNote||'—')}</div></div></div></div>`}
+  <div class="print-only"><div class="sec">آخر فاتورة وآخر دفعة لكل مشروع</div><table><tr><th>المشروع</th><th>آخر ${isC?'مستخلص':isS?'مدين':'فاتورة / أمر توريد'}</th><th>التاريخ</th><th>المبلغ</th><th>آخر دفعة</th><th>التاريخ</th><th>المبلغ</th></tr>
+  ${(()=>{const mk=isC?'cert':isS?'madin':'order';const ids=stmtProj?[stmtProj]:partyProjects(p);const lastOf=(k,pr)=>{let r=null;pTxns(p.id,pr).filter(t=>t.kind===k).forEach(t=>{if(!r||t.date>=r.date)r=t});return r};
+   const rs=ids.map(pr=>{const a=lastOf(mk,pr),b=lastOf('pay',pr);return `<tr><td><b>${esc(projName(pr))}</b></td><td>${a?esc(a.note||'—'):'—'}</td><td>${a?a.date:'—'}</td><td class="num">${a?fmt(a.amount):'—'}</td><td>${b?esc(b.note||'دفعة'):'—'}</td><td>${b?b.date:'—'}</td><td class="num">${b?fmt(b.amount):'—'}</td></tr>`}).join('');
+   return rs||'<tr><td colspan="7" class="empty">لا توجد حركات</td></tr>'})()}</table></div>
   <div class="sfinal"><span>${T.bal>0.005?'الرصيد المستحق للطرف':T.bal<-0.005?'مدفوع بالزيادة (له عندنا سالب)':'الرصيد'}</span><span class="n">${fmt(T.bal)}</span></div>
-  <div class="ssign"><div>المحاسب</div><div>المستلم / المراجع</div></div>
+  <div class="ssign"><div>المحاسب</div><div>مدير الحسابات (مراجع الحسابات)</div><div>مدير المشروعات</div><div>مدير الشركة</div></div>
  </div>`;
 }
 // ============ إدخالات ============
