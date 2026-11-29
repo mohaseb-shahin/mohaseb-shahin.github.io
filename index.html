@@ -462,12 +462,12 @@ function renderReports(){
  const persons=[...new Set(S.custody.map(c=>c.person))];
  const custBal=pr=>S.custody.filter(c=>c.person===pr).reduce((sc,c)=>sc+(c.kind==='give'?c.amount:-c.amount),0);
  const typ={contractor:'مقاول',supplier:'مورد',saraki:'سراكي'};
- const mkWho=(list,f,col,label)=>{
-  const rows=list.map(p=>({p,t:f(pTx(p.id))})).filter(x=>Math.abs(x.t.bal)>0.005).sort((a,b)=>b.t.bal-a.t.bal);
+ const mkWho=(list,totFn,getD,col,label)=>{
+  const rows=list.map(p=>{const t=totFn(pTx(p.id));return{p,d:getD(t),m:t.pays,bal:t.bal}}).filter(x=>Math.abs(x.bal)>0.005).sort((a,b)=>b.bal-a.bal);
   return `<h2 style="color:${col};font-size:15px;margin:14px 0 6px">${label} (${rows.length})</h2>
   <div style="overflow-x:auto"><table><tr><th>الاسم</th><th>دائن (ما قدّمه)</th><th>مدين (المدفوع له)</th><th>الرصيد</th><th>الحالة</th></tr>
-  ${rows.map(x=>`<tr><td><b>${esc(x.p.name)}</b></td><td class="num">${fmt(x.t.d)}</td><td class="num">${fmt(x.t.m)}</td><td class="num"><b>${fmt(x.t.bal)}</b></td><td>${x.t.bal>0?'<span class="chip no">مستحق له (علينا)</span>':'<span class="chip ok">مدفوع بالزيادة (لنا)</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">لا يوجد</td></tr>'}
-  <tr class="ttl"><td>الإجمالي</td><td class="num">${fmt(rows.reduce((s2,x)=>s2+x.t.d,0))}</td><td class="num">${fmt(rows.reduce((s2,x)=>s2+x.t.m,0))}</td><td class="num"><b>${fmt(rows.reduce((s2,x)=>s2+x.t.bal,0))}</b></td><td></td></tr>
+  ${rows.map(x=>`<tr><td><b>${esc(x.p.name)}</b></td><td class="num">${fmt(x.d)}</td><td class="num">${fmt(x.m)}</td><td class="num"><b>${fmt(x.bal)}</b></td><td>${x.bal>0?'<span class="chip no">مستحق له (علينا)</span>':'<span class="chip ok">مدفوع بالزيادة (لنا)</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">لا يوجد</td></tr>'}
+  <tr class="ttl"><td>الإجمالي</td><td class="num">${fmt(rows.reduce((s2,x)=>s2+x.d,0))}</td><td class="num">${fmt(rows.reduce((s2,x)=>s2+x.m,0))}</td><td class="num"><b>${fmt(rows.reduce((s2,x)=>s2+x.bal,0))}</b></td><td></td></tr>
   </table></div>`};
  const custRows=persons.map(pr=>({pr,b:custBal(pr)})).filter(x=>Math.abs(x.b)>0.005).sort((a,b)=>b.b-a.b);
  const whoHTML=`<div class="card"><h2>من ليه فلوس ومن عليه فلوس</h2>
@@ -477,9 +477,9 @@ function renderReports(){
  <table><tr><th>الاسم</th><th>العهدة القائمة</th><th>الحالة</th></tr>
  ${custRows.map(x=>`<tr><td><b>${esc(x.pr)}</b></td><td class="num"><b>${fmt(x.b)}</b></td><td>${x.b>0?'<span class="chip part">عهدة قائمة معاه (لنا)</span>':'<span class="chip no">مستحق له (علينا)</span>'}</td></tr>`).join('')||'<tr><td colspan="3" class="empty">لا توجد عهد قائمة</td></tr>'}
  </table>
- ${mkWho(ct,t=>({d:t.net,m:t.pays,bal:t.bal}),'#1d4ed8','مقاولين')}
- ${mkWho(st,t=>({d:t.ord,m:t.pays,bal:t.bal}),'#7c3aed','موردين')}
- ${mkWho(sk,t=>({d:t.madin,m:t.pays,bal:t.bal}),'#0f766e','سراكي')}
+ ${mkWho(ct,cTotals,t=>t.net,'#1d4ed8','مقاولين')}
+ ${mkWho(st,sTotals,t=>t.ord,'#7c3aed','موردين')}
+ ${mkWho(sk,sarTotals,t=>t.madin,'#0f766e','سراكي')}
  </div>`;
  const oRow=t=>{const sp=party(t.partyId);return `<tr><td>${t.date}</td><td><b>${esc(sp?sp.name:'')}</b></td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(t.inv||0)}</td><td class="num">${fmt(t.amount-(t.inv||0))}</td><td class="mut">${esc(t.note||'')}</td></tr>`};
  main.innerHTML=`
