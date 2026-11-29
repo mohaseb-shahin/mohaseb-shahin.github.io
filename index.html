@@ -496,7 +496,7 @@ function renderReports(){
  </div>`;
  const oRow=t=>{const sp=party(t.partyId);return `<tr><td>${t.date}</td><td><b>${esc(sp?sp.name:'')}</b></td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(t.inv||0)}</td><td class="num">${fmt(t.amount-(t.inv||0))}</td><td class="mut">${esc(t.note||'')}</td></tr>`};
  main.innerHTML=`
- <div class="card noprint"><div class="bar"><h2 style="margin:0">تقارير الإدارة</h2><span class="sp"></span><button class="btn" onclick="window.print()">🖨 طباعة</button></div></div>
+ <div class="card noprint"><div class="bar"><h2 style="margin:0">تقارير الإدارة</h2><span class="sp"></span><button class="btn ghost" onclick="exportXLSX()">⬇ Excel</button> <button class="btn" onclick="window.print()">🖨 طباعة</button></div></div>
  <div class="print-only" style="text-align:center;margin-bottom:10px"><h2>${esc(S.settings.coName||'محاسبة المقاولين والموردين')}</h2><div>تقرير الإدارة — ${new Date().toLocaleDateString('ar-EG')}</div></div>
  <div class="card"><h2>لوحة المؤشرات</h2><div class="grid c4">
   <div class="kpi grn"><div class="l">إجمالي المدفوع حتى الآن</div><div class="v">${fmt(allPays)}</div></div>
@@ -587,10 +587,64 @@ function renderSettings(){
  <button class="btn" onclick="S.settings.siteServicePct=parseFloat(f_ssp.value)||0;S.settings.coName=f_co.value.trim();save();render()">حفظ الإعدادات</button></div>
  <div class="card"><h2>النسخ الاحتياطي</h2>
  <p class="mut" style="margin-bottom:10px">البيانات محفوظة مشفرة على السيرفر وتتحدث تلقائياً من أي جهاز، مع نسخة محلية على الجهاز عند انقطاع النت. يفضل تصدير نسخة احتياطية من وقت لآخر.</p>
- <div class="bar"><button class="btn" onclick="exportJSON()">⬇ تصدير نسخة احتياطية</button>
+ <div class="bar"><button class="btn" onclick="exportXLSX()">⬇ تصدير Excel</button> <button class="btn" onclick="exportJSON()">⬇ تصدير نسخة احتياطية</button>
  <button class="btn ghost" onclick="document.getElementById('imp').click()">⬆ استيراد نسخة</button>
  <input id="imp" type="file" accept=".json" style="display:none" onchange="importJSON(this)">
  <span class="sp"></span></div></div>`}
+// ============ تصدير Excel ============
+function xlsxBuild(sheets){
+ const enc=new TextEncoder(),X=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+ const col=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+ const files=[];const add=(n,t)=>files.push([n,enc.encode(t)]);
+ add('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>');
+ add('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+ add('xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>`<sheet name="${X(s.name).slice(0,31)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>');
+ add('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+'</Relationships>');
+ sheets.forEach((s,i)=>{
+  const rows=s.rows.map((r,ri)=>`<row r="${ri+1}">`+r.map((v,ci)=>{if(v===''||v==null)return'';const ref=col(ci)+(ri+1);return typeof v==='number'&&isFinite(v)?`<c r="${ref}"><v>${v}</v></c>`:`<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`}).join('')+'</row>').join('');
+  const w=(s.widths||[]).map((x,k)=>`<col min="${k+1}" max="${k+1}" width="${x}" customWidth="1"/>`).join('');
+  add(`xl/worksheets/sheet${i+1}.xml`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews>${w?`<cols>${w}</cols>`:''}<sheetData>${rows}</sheetData></worksheet>`)});
+ const T=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0}
+ const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+ const parts=[],cen=[];let off=0;
+ const u16=n=>[n&255,(n>>8)&255],u32=n=>[n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];
+ files.forEach(([n,d])=>{const nb=enc.encode(n),c=crc(d);
+  const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(nb.length),...u16(0),...nb]);
+  parts.push(lh,d);
+  cen.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off),...nb]));
+  off+=lh.length+d.length});
+ const cs=cen.reduce((a,b)=>a+b.length,0);
+ const end=new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cs),...u32(off),0,0]);
+ return new Blob([...parts,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function exportXLSX(){
+ const typ={contractor:'مقاول',supplier:'مورد',saraki:'سراكي'};
+ const tx=p=>S.txns.filter(t=>t.partyId===p.id);
+ const tot=p=>p.type==='contractor'?cTotals(tx(p)):p.type==='supplier'?sTotals(tx(p)):sarTotals(tx(p));
+ const P=t=>S.parties.filter(p=>p.type===t);
+ const sum=[['ملخص حسابات المقاولين والموردين'],['تاريخ التصدير',today()],[],['البند','العدد','الإجمالي']];
+ const con=[['كود','المقاول','المستخلصات','ض.ق.م','الاستقطاعات','الدفعات','الرصيد المستحق (مستخلصات+ضريبة−استقطاعات−دفعات)']];
+ P('contractor').forEach(p=>{const t=cTotals(tx(p));con.push([p.code,p.name,t.certs,t.vat,t.deds,t.pays,t.bal])});
+ const sup=[['كود','المورد','أوامر التوريد','فواتير مرفوعة','لم ترفع','الدفعات','تسويات','الرصيد (أوامر−دفعات+تسويات)','مستبعد من المستحقات','سبب الاستبعاد']];
+ P('supplier').forEach(p=>{const t=sTotals(tx(p));sup.push([p.code,p.name,t.ord,t.inv,t.notInv,t.pays,t.adj,t.bal,p.excluded?'نعم':'',p.exclNote||''])});
+ const sar=[['كود','السراكي','مدين','الدفعات','الرصيد (مدين−دفعات)']];
+ P('saraki').forEach(p=>{const t=sarTotals(tx(p));sar.push([p.code,p.name,t.madin,t.pays,t.bal])});
+ const cus=[['التاريخ','الشخص','النوع','المبلغ','المشروع','القسم','بيان']];
+ S.custody.slice().sort((a,b)=>a.person<b.person?-1:a.person>b.person?1:(a.date<b.date?-1:1)).forEach(c=>cus.push([c.date,c.person,c.kind==='give'?'تسليم عهدة':'تسوية/رد',c.amount,projName(c.proj),c.dept||'',c.note||'']));
+ const pc=[['الشخص','رصيد العهدة']];[...new Set(S.custody.map(c=>c.person))].forEach(n=>pc.push([n,S.custody.filter(c=>c.person===n).reduce((s,c)=>s+(c.kind==='give'?c.amount:-c.amount),0)]));
+ const st=[['كود','الطرف','النوع','التاريخ','البيان','المشروع','مدين / أمر توريد / مستخلص','دفعات','استقطاعات','الرصيد الجاري']];
+ S.parties.slice().sort((a,b)=>(a.type+String(a.code).padStart(6,'0'))<(b.type+String(b.code).padStart(6,'0'))?-1:1).forEach(p=>{
+  let run=0;tx(p).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).forEach(t=>{
+   const ds=(t.ded||[]).reduce((s,d)=>s+d.a,0);let lbl,inc=0,pay=0;
+   if(t.kind==='cert'){lbl='مستخلص';inc=t.amount+(t.vat||0);run+=inc-ds}
+   else if(t.kind==='madin'){lbl='مدين';inc=t.amount;run+=inc}
+   else if(t.kind==='order'){lbl='أمر توريد';inc=t.amount;run+=inc}
+   else if(t.kind==='adj'){lbl='تسوية';inc=t.amount;run+=inc}
+   else{lbl='دفعة';pay=t.amount;run-=pay}
+   st.push([p.code,p.name,typ[p.type],t.date,lbl+(t.note?' — '+t.note:''),projName(t.proj)||'',inc||'',pay||'',ds||'',run])})});
+ const sM=S.parties.filter(p=>p.type==='supplier'&&!p.excluded);
+ sum.push(['مقاولون',con.length-1,con.slice(1).reduce((s,r)=>s+r[6],0)],['موردون',sup.length-1,sup.slice(1).reduce((s,r)=>s+r[7],0)],['سراكي',sar.length-1,sar.slice(1).reduce((s,r)=>s+r[4],0)],['عهد (رصيد)',pc.length-1,pc.slice(1).reduce((s,r)=>s+r[1],0)],[],['ملاحظة: الرصيد = دائن − مدين. الموجب = مستحق للطرف، والسالب = مدفوع بالزيادة.']);
+ const blob=xlsxBuild([{name:'ملخص',rows:sum,widths:[30,14,20]},{name:'المقاولون',rows:con,widths:[8,34,16,14,14,16,26]},{name:'الموردون',rows:sup,widths:[8,38,16,16,14,16,12,22,12,26]},{name:'السراكي',rows:sar,widths:[8,32,16,16,18]},{name:'العهد',rows:cus,widths:[12,26,14,14,16,14,30]},{name:'أرصدة العهد',rows:pc,widths:[30,16]},{name:'كشوف الحسابات',rows:st,widths:[8,34,10,12,40,16,20,14,14,16]}]);
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mohaseb-'+today()+'.xlsx';document.body.appendChild(a);a.click();a.remove()}
 function exportJSON(){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mohaseb-backup-'+today()+'.json';a.click()}
 function importJSON(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{S=JSON.parse(r.result);save();render();alert('تم الاستيراد')}catch(e){alert('ملف غير صالح')}};r.readAsText(f)}
 // ============ تشغيل ============
