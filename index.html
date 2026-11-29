@@ -101,7 +101,6 @@ async function remoteGet(){const r=await fetch(BACKEND.url+'/rest/v1/'+BACKEND.t
  if(!r.ok)throw new Error('http '+r.status);const rows=await r.json();return rows&&rows[0]?rows[0].blob:null}
 async function remotePut(blob){const r=await fetch(BACKEND.url+'/rest/v1/'+BACKEND.table,{method:'POST',headers:{apikey:BACKEND.key,Authorization:'Bearer '+BACKEND.key,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify([{id:1,blob}])});
  if(!r.ok)throw new Error('http '+r.status)}
-const DED_TYPES=['ضريبة خصم وتحصيل','ضريبة قيمة مضافة','غرامات تأخير','دفعة مقدمة','تأمين ابتدائي','تأمين نهائي','خدمة موقع','ضمان أعمال','أخرى'];
 const ROLES={contractor:'مقاول',design:'مهندس تصميم',rental:'ايجار معدات',labor:'عمالة يومية',broker:'مقاول عمولة',transport:'نقل موظفين',labor_supply:'مقاول عمالة'};
 let S;
 function seedState(){S={settings:{siteServicePct:0.5,coName:''},projects:[],parties:[],txns:[],custody:[]}}
@@ -125,9 +124,9 @@ const party=id=>S.parties.find(p=>p.id===id);
 const proj=id=>S.projects.find(p=>p.id===id);
 const projName=id=>{const p=proj(id);return p?p.name:id};
 function pTxns(pid,projId){return S.txns.filter(t=>t.partyId===pid&&(!projId||t.proj===projId))}
-function cTotals(list){let certs=0,deds=0,pays=0;
- list.forEach(t=>{if(t.kind==='cert'){certs+=t.amount;(t.ded||[]).forEach(d=>deds+=d.a)}else if(t.kind==='pay')pays+=t.amount});
- return{certs,deds,pays,net:certs-deds,bal:certs-deds-pays}}
+function cTotals(list){let certs=0,deds=0,pays=0,vat=0;
+ list.forEach(t=>{if(t.kind==='cert'){certs+=t.amount;vat+=(t.vat||0);(t.ded||[]).forEach(d=>deds+=d.a)}else if(t.kind==='pay')pays+=t.amount});
+ return{certs,vat,deds,pays,net:certs+vat-deds,bal:certs+vat-deds-pays}}
 function sTotals(list){let ord=0,inv=0,pays=0;
  list.forEach(t=>{if(t.kind==='order'){ord+=t.amount;inv+=(t.inv||0)}else if(t.kind==='pay')pays+=t.amount});
  return{ord,inv,notInv:ord-inv,pays,bal:ord-pays}}
@@ -261,7 +260,7 @@ function renderStmt(){
  txns.forEach(t=>{
   if(isC){
    const ds=(t.ded||[]).reduce((s,d)=>s+d.a,0);
-   if(t.kind==='cert'){run+=t.amount-ds;rows+=`<tr><td>${t.date}</td><td><b>مستخلص</b>${t.note?` — ${esc(t.note)}`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   if(t.kind==='cert'){const v=t.vat||0;run+=t.amount+v-ds;rows+=`<tr><td>${t.date}</td><td><b>مستخلص</b>${t.note?` — ${esc(t.note)}`:''}${v?`<div class="mut">ضريبة القيمة المضافة (14%): ${fmt(v)}</div>`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
    else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }else if(isS){
    if(t.kind==='madin'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>مدين</b>${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
@@ -286,7 +285,7 @@ function renderStmt(){
    <div><b>${esc(p.name)}</b> — كود ${esc(p.code)}${p.works?` — ${esc(p.works)}`:''}${p.sec?` — ${esc(p.sec)}`:''}</div>
    <div class="mut">${stmtProj?esc(projName(stmtProj)):partyProjects(p).map(x=>esc(projName(x))).join('، ')} · حتى ${new Date().toLocaleDateString('ar-EG')}</div></div>
   <div class="grid ${isC?'c4':'c4'}" style="margin-bottom:12px">
-  ${isC?`<div class="kpi"><div class="l">إجمالي المستخلصات</div><div class="v">${fmt(T.certs)}</div></div>
+  ${isC?`<div class="kpi"><div class="l">إجمالي المستخلصات</div><div class="v">${fmt(T.certs)}</div>${T.vat?`<div class="mut" style="font-size:11px">+ ض.ق.م ${fmt(T.vat)}</div>`:''}</div>
    <div class="kpi amb"><div class="l">إجمالي الاستقطاعات</div><div class="v">${fmt(T.deds)}</div></div>
    <div class="kpi grn"><div class="l">إجمالي الدفعات</div><div class="v">${fmt(T.pays)}</div></div>
    <div class="kpi red"><div class="l">الرصيد المستحق</div><div class="v">${fmt(T.bal)}</div></div>`
@@ -329,15 +328,37 @@ function addCert(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('مستخلص جديد — '+p.name,`<div class="frow c3">
   <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
   <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
-  <div><label>قيمة المستخلص *</label><input id="f_amt" type="number" step="any" oninput="autoSite()"></div></div>
+  <div><label>قيمة المستخلص (الأعمال) *</label><input id="f_amt" type="number" step="any" oninput="certRecalc()"></div></div>
  <div><label>بيان</label><input id="f_note" placeholder="مستخلص رقم …"></div>
+ <div class="sec">إضافات</div>
+ <div class="ded"><label><input type="checkbox" data-chk="vat" onchange="certRecalc()"> ضريبة القيمة المضافة (14%)</label><input data-add="vat" type="number" step="any" placeholder="بدون" disabled oninput="certNet()"></div>
  <div class="sec">الاستقطاعات</div>
- ${DED_TYPES.map(t=>`<div class="ded"><label>${t==='خدمة موقع'?`خدمة موقع (${S.settings.siteServicePct}%)`:t}</label><input data-ded="${esc(t)}" type="number" step="any" placeholder="0"></div>`).join('')}
+ <div class="ded"><label><input type="checkbox" data-chk="khasm" onchange="certRecalc()"> ضريبة الخصم والتحصيل (1%)</label><input data-ded="ضريبة خصم وتحصيل" data-pct="1" data-chkfor="khasm" type="number" step="any" placeholder="بدون" disabled oninput="certNet()"></div>
+ <div class="ded"><label><input type="checkbox" data-chk="site" onchange="certRecalc()"> خدمة موقع (${S.settings.siteServicePct}%)</label><input data-ded="خدمة موقع" data-pct="${S.settings.siteServicePct}" data-chkfor="site" type="number" step="any" placeholder="بدون" disabled oninput="certNet()"></div>
+ <div class="ded"><label>ضمان الأعمال</label><select data-selded="ضمان أعمال" onchange="certRecalc()"><option value="">بدون</option><option value="5">5%</option><option value="10">10%</option></select><input data-ded="ضمان أعمال" type="number" step="any" placeholder="بدون" disabled></div>
+ <div class="ded"><label>الدفعة المقدمة</label><select data-selded="دفعة مقدمة" onchange="certRecalc()"><option value="">بدون</option><option value="7">7%</option><option value="10">10%</option></select><input data-ded="دفعة مقدمة" type="number" step="any" placeholder="بدون" disabled></div>
+ <div class="ded"><label>تأمينات</label><input data-ded="تأمينات" type="number" step="any" placeholder="بدون" oninput="certNet()"></div>
+ <div class="ded"><label>دمغات</label><input data-ded="دمغات" type="number" step="any" placeholder="بدون" oninput="certNet()"></div>
+ <div class="ded"><label>غرامات تأخير</label><input data-ded="غرامات تأخير" type="number" step="any" placeholder="بدون" oninput="certNet()"></div>
+ <div class="ded"><label>تأمين ابتدائي</label><input data-ded="تأمين ابتدائي" type="number" step="any" placeholder="بدون" oninput="certNet()"></div>
+ <div class="ded"><label>تأمين نهائي</label><input data-ded="تأمين نهائي" type="number" step="any" placeholder="بدون" oninput="certNet()"></div>
+ <div class="ded"><label>أخرى</label><input data-ded="أخرى" type="number" step="any" placeholder="بدون" oninput="certNet()"></div>
+ <div class="sec" id="certNetLine" style="margin-top:8px"></div>
  <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveCert('${pid}')">حفظ المستخلص</button></div>`)}
-function autoSite(){const a=parseFloat(f_amt.value)||0;const el=document.querySelector('[data-ded="خدمة موقع"]');if(el)el.value=(a*S.settings.siteServicePct/100).toFixed(2)}
+function certRecalc(){const a=parseFloat(f_amt.value)||0;
+ const on=k=>{const c=document.querySelector('[data-chk="'+k+'"]');return c&&c.checked};
+ const von=on('vat');const v=document.querySelector('[data-add="vat"]');if(v){v.disabled=!von;v.value=von?(a*0.14).toFixed(2):''}
+ document.querySelectorAll('[data-ded][data-pct]').forEach(el=>{const on2=on(el.dataset.chkfor);el.disabled=!on2;el.value=on2?(a*parseFloat(el.dataset.pct)/100).toFixed(2):''});
+ document.querySelectorAll('[data-selded]').forEach(sel=>{const el=document.querySelector('[data-ded="'+sel.dataset.selded+'"]');if(el)el.value=sel.value?(a*parseFloat(sel.value)/100).toFixed(2):''});
+ certNet()}
+function certNet(){const a=parseFloat(f_amt.value)||0;
+ const v=parseFloat((document.querySelector('[data-add="vat"]')||{}).value)||0;let d=0;
+ document.querySelectorAll('[data-ded]').forEach(el=>{d+=parseFloat(el.value)||0});
+ const el=document.getElementById('certNetLine');if(el)el.innerHTML='الصافي المستحق: <b>'+fmt(a+v-d)+'</b> = أعمال '+fmt(a)+' + ق.م '+fmt(v)+' − استقطاعات '+fmt(d)}
 function saveCert(pid){const a=parseFloat(f_amt.value);if(!a)return;
  const ded=[];document.querySelectorAll('[data-ded]').forEach(el=>{const v=parseFloat(el.value);if(v>0)ded.push({t:el.dataset.ded,a:v})});
- S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'cert',amount:a,date:f_date.value,note:f_note.value.trim(),ded});save();dlg.close();render()}
+ const vat=parseFloat((document.querySelector('[data-add="vat"]')||{}).value)||0;
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'cert',amount:a,vat,date:f_date.value,note:f_note.value.trim(),ded});save();dlg.close();render()}
 function addOrder(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('أمر توريد جديد — '+p.name,`<div class="frow c3">
   <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
