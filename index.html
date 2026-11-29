@@ -127,13 +127,13 @@ function pTxns(pid,projId){return S.txns.filter(t=>t.partyId===pid&&(!projId||t.
 function cTotals(list){let certs=0,deds=0,pays=0,vat=0;
  list.forEach(t=>{if(t.kind==='cert'){certs+=t.amount;vat+=(t.vat||0);(t.ded||[]).forEach(d=>deds+=d.a)}else if(t.kind==='pay')pays+=t.amount});
  return{certs,vat,deds,pays,net:certs+vat-deds,bal:certs+vat-deds-pays}}
-function sTotals(list){let ord=0,inv=0,pays=0;
- list.forEach(t=>{if(t.kind==='order'){ord+=t.amount;inv+=(t.inv||0)}else if(t.kind==='pay')pays+=t.amount});
- return{ord,inv,notInv:ord-inv,pays,bal:ord-pays}}
+function sTotals(list){let ord=0,inv=0,pays=0,adj=0;
+ list.forEach(t=>{if(t.kind==='order'){ord+=t.amount;inv+=(t.inv||0)}else if(t.kind==='pay')pays+=t.amount;else if(t.kind==='adj')adj+=t.amount});
+ return{ord,inv,notInv:ord-inv,pays,adj,bal:ord-pays+adj}}
 function sarTotals(list){let madin=0,pays=0;
  list.forEach(t=>{if(t.kind==='madin')madin+=t.amount;else if(t.kind==='pay')pays+=t.amount});
  return{madin,pays,bal:madin-pays}}
-function partyProjects(p){const s=new Set();S.txns.forEach(t=>{if(t.partyId===p.id)s.add(t.proj)});return[...s]}
+function partyProjects(p){const s=new Set();S.txns.forEach(t=>{if(t.partyId===p.id&&t.proj)s.add(t.proj)});return[...s]}
 
 // ============ التنقل ============
 const TABS=[['dash','الرئيسية'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['alerts','التنبيهات'],['settings','الإعدادات']];
@@ -269,6 +269,7 @@ function renderStmt(){
   }else{
    if(t.kind==='order'){run+=t.amount;const st=(t.inv||0)>=t.amount?['ok','مرفوعة كلياً']:(t.inv||0)>0?['part','مرفوعة جزئياً']:['no','لم ترفع'];
     rows+=`<tr><td>${t.date}</td><td><b>أمر توريد</b>${t.note?` — ${esc(t.note)}`:''} <span class="chip ${st[0]}">${st[1]}</span>${(t.inv||0)>0?`<div class="mut">فواتير مرفوعة: ${fmt(t.inv)} — متبقٍ: ${fmt(t.amount-(t.inv||0))}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm ghost" onclick="editOrder('${t.id}')">فاتورة</button> <button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   else if(t.kind==='adj'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>تسوية</b>${t.note?` — ${esc(t.note)}`:''}</td><td>-</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
    else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }});
  const dedSum={};txns.forEach(t=>(t.ded||[]).forEach(d=>{dedSum[d.t]=(dedSum[d.t]||0)+d.a}));
@@ -279,6 +280,7 @@ function renderStmt(){
   <span class="sp"></span>
   ${isC?`<button class="btn" onclick="addCert('${p.id}')">+ مستخلص</button>`:isS?`<button class="btn" onclick="addMadin('${p.id}')">+ مدين</button>`:`<button class="btn" onclick="addOrder('${p.id}')">+ أمر توريد</button>`}
   <button class="btn" onclick="addPay('${p.id}')">${isS?'+ دفعة سراكي':'+ دفعة'}</button>
+  ${!isC&&!isS?`<button class="btn ghost" onclick="addAdj('${p.id}')">+ تسوية</button>`:''}
   <button class="btn ghost" onclick="window.print()">🖨 طباعة</button>
  </div></div>
  <div class="card" id="stmtCard">
@@ -296,7 +298,7 @@ function renderStmt(){
   :`<div class="kpi"><div class="l">أوامر التوريد</div><div class="v">${fmt(T.ord)}</div></div>
    <div class="kpi grn"><div class="l">فواتير مرفوعة</div><div class="v">${fmt(T.inv)}</div></div>
    <div class="kpi amb"><div class="l">لم ترفع</div><div class="v">${fmt(T.notInv)}</div></div>
-   <div class="kpi red"><div class="l">الرصيد (أوامر − دفعات ${fmt(T.pays)})</div><div class="v">${fmt(T.bal)}</div></div>`}
+   <div class="kpi red"><div class="l">الرصيد (أوامر − دفعات ${fmt(T.pays)})</div><div class="v">${fmt(T.bal)}</div>${T.adj?`<div class="mut" style="font-size:11px">شامل تسويات: ${fmt(T.adj)}</div>`:''}</div>`}
   </div>
   ${isC&&Object.keys(dedSum).length?`<div class="sec">ملخص الاستقطاعات</div><div class="mut" style="margin-bottom:10px">${Object.entries(dedSum).map(([k,v])=>`${esc(k)}: <b>${fmt(v)}</b>`).join(' · ')}</div>`:''}
   <div style="overflow-x:auto"><table>
@@ -393,6 +395,13 @@ function addPay(pid){const p=party(pid);const pps=partyProjects(p);
  <div class="bar" style="margin-top:10px"><button class="btn" onclick="savePay('${pid}')">حفظ الدفعة</button></div>`)}
 function savePay(pid){const a=parseFloat(f_amt.value);if(!a)return;
  S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'pay',amount:a,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
+function addAdj(pid){const p=party(pid);openDlg('تسوية رصيد — '+esc(p.name),`<div class="frow c2">
+  <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
+  <div><label>المبلغ * (موجب يزيد المستحق للمورد / سالب ينقصه)</label><input id="f_amt" type="number" step="any"></div></div>
+ <div><label>بيان</label><input id="f_note" value="تسوية رصيد"></div>
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveAdj('${pid}')">حفظ التسوية</button></div>`)}
+function saveAdj(pid){const a=parseFloat(f_amt.value);if(!a)return;
+ S.txns.push({id:uid(),partyId:pid,proj:'',kind:'adj',amount:a,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
 function delTxn(id){if(!confirm('حذف هذه الحركة؟'))return;S.txns=S.txns.filter(t=>t.id!==id);save();render()}
 // ============ العهد ============
 function renderCustody(){
