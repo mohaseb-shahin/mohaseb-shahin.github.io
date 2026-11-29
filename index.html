@@ -102,7 +102,7 @@ async function remoteGet(){const r=await fetch(BACKEND.url+'/rest/v1/'+BACKEND.t
 async function remotePut(blob){const r=await fetch(BACKEND.url+'/rest/v1/'+BACKEND.table,{method:'POST',headers:{apikey:BACKEND.key,Authorization:'Bearer '+BACKEND.key,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify([{id:1,blob}])});
  if(!r.ok)throw new Error('http '+r.status)}
 const DED_TYPES=['ضريبة خصم وتحصيل','ضريبة قيمة مضافة','غرامات تأخير','دفعة مقدمة','تأمين ابتدائي','تأمين نهائي','خدمة موقع','ضمان أعمال','أخرى'];
-const ROLES={contractor:'مقاول',design:'مهندس تصميم',rental:'ايجار معدات',labor:'عمالة يومية',broker:'مقاول عمولة'};
+const ROLES={contractor:'مقاول',design:'مهندس تصميم',rental:'ايجار معدات',labor:'عمالة يومية',broker:'مقاول عمولة',transport:'نقل موظفين',labor_supply:'مقاول عمالة'};
 let S;
 function seedState(){S={settings:{siteServicePct:0.5,coName:''},projects:[],parties:[],txns:[],custody:[]}}
 async function load(){
@@ -131,10 +131,13 @@ function cTotals(list){let certs=0,deds=0,pays=0;
 function sTotals(list){let ord=0,inv=0,pays=0;
  list.forEach(t=>{if(t.kind==='order'){ord+=t.amount;inv+=(t.inv||0)}else if(t.kind==='pay')pays+=t.amount});
  return{ord,inv,notInv:ord-inv,pays,bal:ord-pays}}
+function sarTotals(list){let madin=0,pays=0;
+ list.forEach(t=>{if(t.kind==='madin')madin+=t.amount;else if(t.kind==='pay')pays+=t.amount});
+ return{madin,pays,bal:madin-pays}}
 function partyProjects(p){const s=new Set();S.txns.forEach(t=>{if(t.partyId===p.id)s.add(t.proj)});return[...s]}
 
 // ============ التنقل ============
-const TABS=[['dash','الرئيسية'],['contractors','المقاولون'],['suppliers','الموردون'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['settings','الإعدادات']];
+const TABS=[['dash','الرئيسية'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['settings','الإعدادات']];
 let cur='dash',stmtPid='',stmtProj='',fltQ='',fltProj='';
 function go(t){cur=t;try{history.replaceState(null,'','#'+t+(t==='stmt'&&stmtPid?':'+stmtPid:''))}catch(e){}render()}
 const dlg=document.getElementById('dlg'),dlgBody=document.getElementById('dlgBody'),dlgTitle=document.getElementById('dlgTitle');
@@ -142,13 +145,14 @@ function openDlg(title,html){dlgTitle.textContent=title;dlgBody.innerHTML=html;d
 function render(){
  document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${cur===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
  const m=document.getElementById('main');
- ({dash:renderDash,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),custody:renderCustody,stmt:renderStmt,projects:renderProjects,settings:renderSettings})[cur]();
+ ({dash:renderDash,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),saraki:renderSaraki,custody:renderCustody,stmt:renderStmt,projects:renderProjects,settings:renderSettings})[cur]();
 }
 // ============ الرئيسية ============
 function renderDash(){
- const ct=S.parties.filter(p=>p.type==='contractor'),st=S.parties.filter(p=>p.type==='supplier');
+ const ct=S.parties.filter(p=>p.type==='contractor'),st=S.parties.filter(p=>p.type==='supplier'),sk=S.parties.filter(p=>p.type==='saraki');
  const C=cTotals(S.txns.filter(t=>party(t.partyId).type==='contractor'));
  const V=sTotals(S.txns.filter(t=>party(t.partyId).type==='supplier'));
+ const SR=sarTotals(S.txns.filter(t=>party(t.partyId).type==='saraki'));
  let cust=0;S.custody.forEach(c=>{cust+=c.kind==='give'?c.amount:-c.amount});
  main.innerHTML=`
  <div class="card"><h2>إجماليات المقاولين (${ct.length})</h2><div class="grid c4">
@@ -163,17 +167,24 @@ function renderDash(){
   <div class="kpi amb"><div class="l">فواتير لم ترفع</div><div class="v">${fmt(V.notInv)}</div></div>
   <div class="kpi"><div class="l">إجمالي الدفعات</div><div class="v">${fmt(V.pays)}</div></div>
  </div></div>
+ <div class="card"><h2>إجماليات السراكي (${sk.length})</h2><div class="grid c3">
+  <div class="kpi"><div class="l">إجمالي المدين (مستحقات)</div><div class="v">${fmt(SR.madin)}</div></div>
+  <div class="kpi grn"><div class="l">إجمالي المدفوع عن طريق السراكي</div><div class="v">${fmt(SR.pays)}</div></div>
+  <div class="kpi red"><div class="l">الرصيد (مدين − مدفوع)</div><div class="v">${fmt(SR.bal)}</div></div>
+ </div></div>
  <div class="card"><h2>العهد</h2><div class="grid c3">
   <div class="kpi ${cust>0?'amb':'grn'}"><div class="l">إجمالي العهد القائمة</div><div class="v">${fmt(cust)}</div></div>
  </div></div>
  <div class="card"><h2>إجماليات حسب المشروع</h2><div style="overflow-x:auto"><table>
-  <tr><th>المشروع</th><th>مستخلصات مقاولين</th><th>دفعات مقاولين</th><th>رصيد مقاولين</th><th>أوامر توريد</th><th>دفعات موردين</th><th>رصيد موردين</th></tr>
+  <tr><th>المشروع</th><th>مستخلصات مقاولين</th><th>دفعات مقاولين</th><th>رصيد مقاولين</th><th>أوامر توريد</th><th>دفعات موردين</th><th>رصيد موردين</th><th>مدين سراكي</th><th>مدفوع سراكي</th><th>رصيد سراكي</th></tr>
   ${S.projects.map(p=>{const tx=S.txns.filter(t=>t.proj===p.id);
    const cc=cTotals(tx.filter(t=>party(t.partyId).type==='contractor'));
    const vv=sTotals(tx.filter(t=>party(t.partyId).type==='supplier'));
+   const ss=sarTotals(tx.filter(t=>party(t.partyId).type==='saraki'));
    return`<tr><td><b>${esc(p.name)}</b><div class="mut">${esc(p.loc||'')}</div></td>
    <td class="num">${fmt(cc.certs)}</td><td class="num">${fmt(cc.pays)}</td><td class="num">${fmt(cc.bal)}</td>
-   <td class="num">${fmt(vv.ord)}</td><td class="num">${fmt(vv.pays)}</td><td class="num">${fmt(vv.bal)}</td></tr>`}).join('')}
+   <td class="num">${fmt(vv.ord)}</td><td class="num">${fmt(vv.pays)}</td><td class="num">${fmt(vv.bal)}</td>
+   <td class="num">${fmt(ss.madin)}</td><td class="num">${fmt(ss.pays)}</td><td class="num">${fmt(ss.bal)}</td></tr>`}).join('')}
  </table></div></div>`;
 }
 // ============ قوائم الأطراف ============
@@ -209,20 +220,52 @@ function renderParties(type){
       :`<td class="num">${fmt(GT.ord)}</td><td class="num">${fmt(GT.inv)}</td><td class="num">${fmt(GT.notInv)}</td><td class="num">${fmt(GT.pays)}</td><td class="num">${fmt(GT.bal)}</td>`}<td></td></tr>
  </table></div></div>`;
 }
+// ============ السراكي ============
+function renderSaraki(){
+ const list=S.parties.filter(p=>p.type==='saraki')
+  .filter(p=>!fltQ||p.name.includes(fltQ)||(p.works||'').includes(fltQ)||p.code.includes(fltQ))
+  .filter(p=>!fltProj||partyProjects(p).includes(fltProj));
+ const sums=list.map(p=>({p,t:sarTotals(pTxns(p.id))}));
+ const GT=sarTotals(sums.flatMap(s=>pTxns(s.p.id)));
+ main.innerHTML=`
+ <div class="card"><div class="bar">
+  <input style="max-width:220px" placeholder="بحث بالاسم أو الكود أو الوصف" value="${esc(fltQ)}" oninput="fltQ=this.value;renderSaraki()">
+  <select style="max-width:170px" onchange="fltProj=this.value;renderSaraki()"><option value="">كل المشاريع</option>${S.projects.map(p=>`<option value="${p.id}" ${fltProj===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+  <span class="sp"></span>
+  <button class="btn" onclick="addParty('saraki')">+ سراكي جديد</button>
+ </div>
+ <div class="mut" style="margin-bottom:8px">${list.length} سراكي — كل من يُحاسب عن طريق السراكي: عمالة يومية، مقاولو عمالة، نقل موظفين، ايجار معدات</div>
+ <div style="overflow-x:auto"><table><tr>
+  <th>كود</th><th>الاسم</th><th>الوصف</th><th>المشاريع</th><th>مدين (مستحق)</th><th>السراكي (مدفوع)</th><th>الرصيد</th><th></th></tr>
+ ${sums.map(({p,t})=>`<tr>
+  <td>${esc(p.code)}</td>
+  <td><b>${esc(p.name)}</b>${p.role&&ROLES[p.role]?` <span class="chip type">${ROLES[p.role]}</span>`:''}</td>
+  <td class="mut">${esc(p.works||'')}</td>
+  <td class="mut">${partyProjects(p).map(x=>esc(projName(x))).join('، ')||'-'}</td>
+  <td class="num">${fmt(t.madin)}</td><td class="num">${fmt(t.pays)}</td><td class="num"><b>${fmt(t.bal)}</b></td>
+  <td class="noprint"><button class="btn sm ghost" onclick="stmtPid='${p.id}';go('stmt')">كشف</button>
+   <button class="btn sm ghost" onclick="editParty('${p.id}')">تعديل</button></td></tr>`).join('')}
+ <tr class="ttl"><td colspan="4">الإجمالي</td>
+  <td class="num">${fmt(GT.madin)}</td><td class="num">${fmt(GT.pays)}</td><td class="num"><b>${fmt(GT.bal)}</b></td><td></td></tr>
+ </table></div></div>`;
+}
 // ============ كشف الحساب ============
 function renderStmt(){
  const p=party(stmtPid);
- const opts=S.parties.map(x=>`<option value="${x.id}" ${x.id===stmtPid?'selected':''}>${x.type==='contractor'?'م':'و'} ${x.code} — ${esc(x.name)}</option>`).join('');
+ const opts=S.parties.map(x=>`<option value="${x.id}" ${x.id===stmtPid?'selected':''}>${x.type==='contractor'?'م':x.type==='saraki'?'س':'و'} ${x.code} — ${esc(x.name)}</option>`).join('');
  if(!p){main.innerHTML=`<div class="card"><h2>كشف حساب</h2><div class="bar"><select style="max-width:340px" onchange="stmtPid=this.value;renderStmt()"><option value="">اختر المقاول أو المورد…</option>${opts}</select></div><div class="empty">اختر طرفاً لعرض كشف حسابه وطباعته</div></div>`;return}
- const isC=p.type==='contractor';
+ const isC=p.type==='contractor',isS=p.type==='saraki';
  const txns=pTxns(p.id,stmtProj).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
- const T=isC?cTotals(txns):sTotals(txns);
+ const T=isC?cTotals(txns):isS?sarTotals(txns):sTotals(txns);
  let run=0,rows='';
  txns.forEach(t=>{
   if(isC){
    const ds=(t.ded||[]).reduce((s,d)=>s+d.a,0);
    if(t.kind==='cert'){run+=t.amount-ds;rows+=`<tr><td>${t.date}</td><td><b>مستخلص</b>${t.note?` — ${esc(t.note)}`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
    else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+  }else if(isS){
+   if(t.kind==='madin'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>مدين</b>${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة سراكي${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }else{
    if(t.kind==='order'){run+=t.amount;const st=(t.inv||0)>=t.amount?['ok','مرفوعة كلياً']:(t.inv||0)>0?['part','مرفوعة جزئياً']:['no','لم ترفع'];
     rows+=`<tr><td>${t.date}</td><td><b>أمر توريد</b>${t.note?` — ${esc(t.note)}`:''} <span class="chip ${st[0]}">${st[1]}</span>${(t.inv||0)>0?`<div class="mut">فواتير مرفوعة: ${fmt(t.inv)} — متبقٍ: ${fmt(t.amount-(t.inv||0))}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm ghost" onclick="editOrder('${t.id}')">فاتورة</button> <button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
@@ -234,12 +277,12 @@ function renderStmt(){
   <select style="max-width:340px" onchange="stmtPid=this.value;renderStmt()">${opts}</select>
   <select style="max-width:160px" onchange="stmtProj=this.value;renderStmt()"><option value="">كل المشاريع</option>${S.projects.map(x=>`<option value="${x.id}" ${stmtProj===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
   <span class="sp"></span>
-  ${isC?`<button class="btn" onclick="addCert('${p.id}')">+ مستخلص</button>`:`<button class="btn" onclick="addOrder('${p.id}')">+ أمر توريد</button>`}
-  <button class="btn" onclick="addPay('${p.id}')">+ دفعة</button>
+  ${isC?`<button class="btn" onclick="addCert('${p.id}')">+ مستخلص</button>`:isS?`<button class="btn" onclick="addMadin('${p.id}')">+ مدين</button>`:`<button class="btn" onclick="addOrder('${p.id}')">+ أمر توريد</button>`}
+  <button class="btn" onclick="addPay('${p.id}')">${isS?'+ دفعة سراكي':'+ دفعة'}</button>
   <button class="btn ghost" onclick="window.print()">🖨 طباعة</button>
  </div></div>
  <div class="card" id="stmtCard">
-  <div class="stmt-head"><h2>كشف حساب ${isC?'مقاول':'مورد'}</h2>
+  <div class="stmt-head"><h2>كشف حساب ${isC?'مقاول':isS?'سراكي':'مورد'}</h2>
    <div><b>${esc(p.name)}</b> — كود ${esc(p.code)}${p.works?` — ${esc(p.works)}`:''}${p.sec?` — ${esc(p.sec)}`:''}</div>
    <div class="mut">${stmtProj?esc(projName(stmtProj)):partyProjects(p).map(x=>esc(projName(x))).join('، ')} · حتى ${new Date().toLocaleDateString('ar-EG')}</div></div>
   <div class="grid ${isC?'c4':'c4'}" style="margin-bottom:12px">
@@ -247,6 +290,9 @@ function renderStmt(){
    <div class="kpi amb"><div class="l">إجمالي الاستقطاعات</div><div class="v">${fmt(T.deds)}</div></div>
    <div class="kpi grn"><div class="l">إجمالي الدفعات</div><div class="v">${fmt(T.pays)}</div></div>
    <div class="kpi red"><div class="l">الرصيد المستحق</div><div class="v">${fmt(T.bal)}</div></div>`
+  :isS?`<div class="kpi"><div class="l">إجمالي المدين (مستحقات)</div><div class="v">${fmt(T.madin)}</div></div>
+   <div class="kpi grn"><div class="l">المدفوع عن طريق السراكي</div><div class="v">${fmt(T.pays)}</div></div>
+   <div class="kpi red"><div class="l">الرصيد (مدين − مدفوع)</div><div class="v">${fmt(T.bal)}</div></div>`
   :`<div class="kpi"><div class="l">أوامر التوريد</div><div class="v">${fmt(T.ord)}</div></div>
    <div class="kpi grn"><div class="l">فواتير مرفوعة</div><div class="v">${fmt(T.inv)}</div></div>
    <div class="kpi amb"><div class="l">لم ترفع</div><div class="v">${fmt(T.notInv)}</div></div>
@@ -255,26 +301,27 @@ function renderStmt(){
   ${isC&&Object.keys(dedSum).length?`<div class="sec">ملخص الاستقطاعات</div><div class="mut" style="margin-bottom:10px">${Object.entries(dedSum).map(([k,v])=>`${esc(k)}: <b>${fmt(v)}</b>`).join(' · ')}</div>`:''}
   <div style="overflow-x:auto"><table>
   ${isC?'<tr><th>التاريخ</th><th>البيان</th><th>المشروع</th><th>مستخلص</th><th>استقطاعات</th><th>دفعة</th><th>الرصيد</th><th></th></tr>'
+      :isS?'<tr><th>التاريخ</th><th>البيان</th><th>المشروع</th><th>مدين</th><th>دفعة سراكي</th><th>الرصيد</th><th></th></tr>'
       :'<tr><th>التاريخ</th><th>البيان</th><th>المشروع</th><th>أمر توريد</th><th>دفعة</th><th>الرصيد</th><th></th></tr>'}
-  ${rows||`<tr><td colspan="8" class="empty">لا توجد حركات بعد — أضف ${isC?'مستخلصاً':'أمر توريد'} أو دفعة من الأزرار أعلاه</td></tr>`}
+  ${rows||`<tr><td colspan="8" class="empty">لا توجد حركات بعد — أضف ${isC?'مستخلصاً':isS?'مدين':'أمر توريد'} أو دفعة من الأزرار أعلاه</td></tr>`}
   </table></div>
  </div>`;
 }
 // ============ إدخالات ============
 function projOpts(sel){return S.projects.map(x=>`<option value="${x.id}" ${sel===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}
 function today(){return new Date().toISOString().slice(0,10)}
-function addParty(type){const isC=type==='contractor';
- openDlg(isC?'مقاول جديد':'مورد جديد',`<div class="frow c2"><div><label>الكود</label><input id="f_code"></div><div><label>الاسم *</label><input id="f_name"></div></div>
- <div class="frow c2"><div><label>الأعمال</label><input id="f_works"></div><div><label>${isC?'القسم (مدني/ميكانيكا/كهرباء)':'ملاحظة'}</label><input id="f_sec"></div></div>
- ${isC?`<div class="frow c2"><div><label>النوع</label><select id="f_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div></div>`:''}
+function addParty(type){const isC=type==='contractor',isS=type==='saraki';
+ openDlg(isC?'مقاول جديد':isS?'سراكي جديد':'مورد جديد',`<div class="frow c2"><div><label>الكود</label><input id="f_code"></div><div><label>الاسم *</label><input id="f_name"></div></div>
+ <div class="frow c2"><div><label>${isS?'الوصف (حدادة يومية، نقل، ايجار…)':'الأعمال'}</label><input id="f_works"></div><div><label>${isC?'القسم (مدني/ميكانيكا/كهرباء)':'ملاحظة'}</label><input id="f_sec"></div></div>
+ ${isC||isS?`<div class="frow c2"><div><label>النوع</label><select id="f_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${isS&&k==='labor'?'selected':''}>${v}</option>`).join('')}</select></div></div>`:''}
  <button class="btn" onclick="saveParty('${type}')">حفظ</button>`)}
 function saveParty(type){const name=f_name.value.trim();if(!name)return;
- S.parties.push({id:uid(),code:f_code.value.trim()||String(S.parties.length+1),type,name,works:f_works.value.trim(),sec:f_sec.value.trim(),role:type==='contractor'?f_role.value:'supplier',note:''});
+ S.parties.push({id:uid(),code:f_code.value.trim()||String(S.parties.length+1),type,name,works:f_works.value.trim(),sec:f_sec.value.trim(),role:type==='supplier'?'supplier':f_role.value,note:''});
  save();dlg.close();render()}
-function editParty(id){const p=party(id);const isC=p.type==='contractor';
+function editParty(id){const p=party(id);const isC=p.type==='contractor',isS=p.type==='saraki';
  openDlg('تعديل: '+p.name,`<div class="frow c2"><div><label>الكود</label><input id="f_code" value="${esc(p.code)}"></div><div><label>الاسم</label><input id="f_name" value="${esc(p.name)}"></div></div>
  <div class="frow c2"><div><label>الأعمال</label><input id="f_works" value="${esc(p.works||'')}"></div><div><label>القسم / ملاحظة</label><input id="f_sec" value="${esc(p.sec||'')}"></div></div>
- ${isC?`<div class="frow c2"><div><label>النوع</label><select id="f_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${p.role===k?'selected':''}>${v}</option>`).join('')}</select></div></div>`:''}
+ ${isC||isS?`<div class="frow c2"><div><label>النوع</label><select id="f_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${p.role===k?'selected':''}>${v}</option>`).join('')}</select></div></div>`:''}
  <div class="bar"><button class="btn" onclick="updParty('${id}')">حفظ</button><span class="sp"></span><button class="btn danger" onclick="if(confirm('حذف الطرف وكل حركاته؟'))delParty('${id}')">حذف الطرف</button></div>`)}
 function updParty(id){const p=party(id);p.code=f_code.value.trim();p.name=f_name.value.trim();p.works=f_works.value.trim();p.sec=f_sec.value.trim();if(f_role)p.role=f_role.value;save();dlg.close();render()}
 function delParty(id){S.txns=S.txns.filter(t=>t.partyId!==id);S.parties=S.parties.filter(p=>p.id!==id);if(stmtPid===id)stmtPid='';save();dlg.close();render()}
@@ -301,6 +348,15 @@ function addOrder(pid){const p=party(pid);const pps=partyProjects(p);
  <button class="btn" onclick="saveOrder('${pid}')">حفظ</button>`)}
 function saveOrder(pid){const a=parseFloat(f_amt.value);if(!a)return;
  S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'order',amount:a,inv:parseFloat(f_inv.value)||0,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
+function addMadin(pid){const p=party(pid);const pps=partyProjects(p);
+ openDlg('مدين جديد — '+p.name,`<div class="frow c3">
+  <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
+  <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
+  <div><label>المبلغ *</label><input id="f_amt" type="number" step="any"></div></div>
+ <div><label>بيان</label><input id="f_note" placeholder="مستحق شهر … / عدد أيام …"></div>
+ <button class="btn" onclick="saveMadin('${pid}')">حفظ</button>`)}
+function saveMadin(pid){const a=parseFloat(f_amt.value);if(!a)return;
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'madin',amount:a,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
 function editOrder(tid){const t=S.txns.find(x=>x.id===tid);
  openDlg('تحديث الفاتورة',`<p class="mut" style="margin-bottom:8px">أمر توريد بقيمة ${fmt(t.amount)} — مرفوع حالياً ${fmt(t.inv||0)}</p>
  <div><label>إجمالي الفواتير المرفوعة حتى الآن</label><input id="f_inv" type="number" step="any" value="${t.inv||0}"></div>
@@ -340,11 +396,12 @@ function saveCustody(){const a=parseFloat(f_amt.value),pn=f_person.value.trim();
 // ============ المشاريع ============
 function renderProjects(){
  main.innerHTML=`<div class="card"><div class="bar"><h2 style="margin:0">المشاريع</h2><span class="sp"></span><button class="btn" onclick="addProject()">+ مشروع جديد</button></div>
- <table><tr><th>المشروع</th><th>الوصف / المكان</th><th>دفعات مقاولين</th><th>دفعات موردين</th><th></th></tr>
+ <table><tr><th>المشروع</th><th>الوصف / المكان</th><th>دفعات مقاولين</th><th>دفعات موردين</th><th>دفعات سراكي</th><th></th></tr>
  ${S.projects.map(p=>{const tx=S.txns.filter(t=>t.proj===p.id);
   const cp=tx.filter(t=>t.kind==='pay'&&party(t.partyId).type==='contractor').reduce((s,t)=>s+t.amount,0);
   const sp=tx.filter(t=>t.kind==='pay'&&party(t.partyId).type==='supplier').reduce((s,t)=>s+t.amount,0);
-  return`<tr><td><b>${esc(p.name)}</b></td><td class="mut">${esc(p.loc||'')}</td><td class="num">${fmt(cp)}</td><td class="num">${fmt(sp)}</td>
+  const rp=tx.filter(t=>t.kind==='pay'&&party(t.partyId).type==='saraki').reduce((s,t)=>s+t.amount,0);
+  return`<tr><td><b>${esc(p.name)}</b></td><td class="mut">${esc(p.loc||'')}</td><td class="num">${fmt(cp)}</td><td class="num">${fmt(sp)}</td><td class="num">${fmt(rp)}</td>
   <td class="noprint"><button class="btn sm ghost" onclick="editProject('${p.id}')">تعديل</button></td></tr>`}).join('')}
  </table></div>`}
 function addProject(){openDlg('مشروع جديد',`<div><label>اسم المشروع *</label><input id="f_pn"></div><div style="margin-top:8px"><label>الوصف / المكان</label><input id="f_pl"></div>
