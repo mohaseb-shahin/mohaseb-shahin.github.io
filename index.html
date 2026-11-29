@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>محاسبة المقاولين والموردين</title>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--pri:#0f766e;--pri2:#115e59;--red:#b91c1c;--grn:#15803d;--amb:#b45309}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+header{background:var(--pri);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:50;box-shadow:0 2px 8px #0002}
+header h1{font-size:18px;font-weight:700}
+header p{font-size:12px;opacity:.85;margin-top:2px}
+nav{display:flex;gap:4px;overflow-x:auto;background:var(--pri2);padding:6px 8px;position:sticky;top:62px;z-index:49}
+nav button{flex:0 0 auto;background:transparent;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:14px;font-family:inherit;cursor:pointer;white-space:nowrap}
+nav button.on{background:#fff;color:var(--pri2);font-weight:700}
+main{max-width:1100px;margin:0 auto;padding:14px 12px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.card h2{font-size:16px;margin-bottom:10px;color:var(--pri2)}
+.grid{display:grid;gap:10px}
+@media(min-width:700px){.grid.c4{grid-template-columns:repeat(4,1fr)}.grid.c3{grid-template-columns:repeat(3,1fr)}.grid.c2{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.kpi .v{font-size:20px;font-weight:800;color:var(--pri2);margin-top:4px;direction:ltr}
+.kpi .l{font-size:13px;color:var(--mut)}
+.kpi.red .v{color:var(--red)}.kpi.grn .v{color:var(--grn)}.kpi.amb .v{color:var(--amb)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:right;vertical-align:top}
+th{background:#f8fafc;color:var(--mut);font-weight:600;position:sticky;top:0}
+tr:hover td{background:#f8fafc}
+.num{direction:ltr;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:14px;font-family:inherit;cursor:pointer}
+.btn:hover{background:var(--pri2)}
+.btn.ghost{background:#e2e8f0;color:var(--ink)}
+.btn.danger{background:var(--red)}
+.btn.sm{padding:4px 10px;font-size:12.5px}
+input,select,textarea{font-family:inherit;font-size:14px;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;width:100%}
+label{font-size:12.5px;color:var(--mut);display:block;margin-bottom:3px}
+.frow{display:grid;gap:10px;margin-bottom:10px}
+@media(min-width:700px){.frow.c2{grid-template-columns:1fr 1fr}.frow.c3{grid-template-columns:1fr 1fr 1fr}.frow.c4{grid-template-columns:repeat(4,1fr)}}
+.chip{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
+.chip.ok{background:#dcfce7;color:var(--grn)}.chip.part{background:#fef3c7;color:var(--amb)}.chip.no{background:#fee2e2;color:var(--red)}
+.chip.type{background:#e0f2fe;color:#0369a1}
+.mut{color:var(--mut);font-size:12.5px}
+.ttl{font-weight:800;background:#f1f5f9}
+dialog{border:0;border-radius:14px;padding:0;max-width:640px;width:94vw;box-shadow:0 12px 48px #0004}
+dialog::backdrop{background:#0f172a88}
+.dhead{background:var(--pri);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+.dhead b{font-size:16px}.dhead button{background:#fff2;border:0;color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:16px}
+.dbody{padding:14px 16px;max-height:75vh;overflow-y:auto}
+.ded{display:grid;grid-template-columns:1fr 110px;gap:6px;align-items:center;margin-bottom:6px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bar .sp{flex:1}
+a{color:var(--pri)}
+.stmt-head{text-align:center;margin-bottom:12px}
+.stmt-head h2{font-size:20px}
+@media print{
+  body{background:#fff} header,nav,.noprint{display:none!important}
+  main{padding:0;max-width:none}.card{border:0;padding:0;margin:0}
+  .print-only{display:block!important}
+  table{font-size:12px} th{position:static}
+}
+.print-only{display:none}
+.empty{color:var(--mut);text-align:center;padding:18px;font-size:13.5px}
+.sec{font-size:13px;font-weight:700;color:var(--pri2);margin:14px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.lock{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:99}
+.lock .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:26px 22px;width:90%;max-width:340px;text-align:center}
+.lock h1{font-size:18px;color:var(--pri2);margin-bottom:6px}
+.lock p{font-size:13px;color:var(--mut);margin-bottom:14px}
+.lock input{text-align:center;font-size:16px;margin-bottom:10px}
+.lock .err{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
+#saveStatus{font-size:11px;opacity:.9;margin-inline-start:8px}
+</style>
+</head>
+<body>
+<div id="lock" class="lock"><div class="box"><h1>برنامج محاسبة المقاولين والموردين</h1><p>بياناتك مشفرة ومحفوظة على السيرفر وتظهر على أي جهاز.<br>أول مرة تفتح البرنامج؟ اكتب أي كلمة سر تعجبك واحفظها كويس — هتدخل بيها من كل أجهزتك بعد كده.</p><input id="lockPass" type="password" placeholder="كلمة السر" onkeydown="if(event.key==='Enter')unlock()"><button class="btn" style="width:100%" onclick="unlock()">دخول</button><div class="err" id="lockErr"></div></div></div>
+<header><h1>برنامج محاسبة المقاولين والموردين</h1><p>مستخلصات · دفعات · استقطاعات · أوامر توريد · عهد<span id="saveStatus"></span></p></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<dialog id="dlg"><div class="dhead"><b id="dlgTitle"></b><button onclick="dlg.close()">✕</button></div><div class="dbody" id="dlgBody"></div></dialog>
+<script>
+// ============ البيانات الأولية (من كشوف 29-11-2026) ============
+const SEED=null; // seed data lives server-side only (encrypted) — public page carries code only
+// ============ الحالة والتخزين ============
+const KEY='mohaseb.v1';
+// ============ المزامنة السحابية المشفرة ============
+const BACKEND={url:'https://ogmnehypulwoekenazdm.supabase.co',key:'sb_publishable_wp8lceUT6lRT_I8M_o1bLQ_wDqt8Hln',table:'mohaseb_doc'};
+let cryptoKey=null,saveTimer=null,remoteOK=false;
+function setStatus(t){const el=document.getElementById('saveStatus');if(el)el.textContent=t?(' — '+t):''}
+function u8ToB64(u8){let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s)}
+function b64ToU8(b){const s=atob(b);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+async function deriveKey(pass){const enc=new TextEncoder();
+ const mat=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('mohaseb-salt-v1'),iterations:100000,hash:'SHA-256'},mat,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function encJSON(obj){const iv=crypto.getRandomValues(new Uint8Array(12));
+ const buf=await crypto.subtle.encrypt({name:'AES-GCM',iv},cryptoKey,new TextEncoder().encode(JSON.stringify(obj)));
+ const all=new Uint8Array(12+buf.byteLength);all.set(iv);all.set(new Uint8Array(buf),12);return u8ToB64(all)}
+async function decJSON(b64){const all=b64ToU8(b64);
+ const buf=await crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(0,12)},cryptoKey,all.slice(12));
+ return JSON.parse(new TextDecoder().decode(buf))}
+async function remoteGet(){const r=await fetch(BACKEND.url+'/rest/v1/'+BACKEND.table+'?id=eq.1&select=blob',{headers:{apikey:BACKEND.key,Authorization:'Bearer '+BACKEND.key}});
+ if(!r.ok)throw new Error('http '+r.status);const rows=await r.json();return rows&&rows[0]?rows[0].blob:null}
+async function remotePut(blob){const r=await fetch(BACKEND.url+'/rest/v1/'+BACKEND.table,{method:'POST',headers:{apikey:BACKEND.key,Authorization:'Bearer '+BACKEND.key,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify([{id:1,blob}])});
+ if(!r.ok)throw new Error('http '+r.status)}
+const DED_TYPES=['ضريبة خصم وتحصيل','ضريبة قيمة مضافة','غرامات تأخير','دفعة مقدمة','تأمين ابتدائي','تأمين نهائي','خدمة موقع','ضمان أعمال','أخرى'];
+const ROLES={contractor:'مقاول',design:'مهندس تصميم',rental:'ايجار معدات',labor:'عمالة يومية',broker:'مقاول عمولة'};
+let S;
+function seedState(){S={settings:{siteServicePct:0.5,coName:''},projects:[],parties:[],txns:[],custody:[]}}
+async function load(){
+ let blob=null;
+ try{blob=await remoteGet();remoteOK=true}catch(e){remoteOK=false}
+ if(!blob){try{blob=localStorage.getItem(KEY)}catch(e){}}
+ if(blob){const o=await decJSON(blob);if(!o||o.check!=='mohaseb-ok')throw new Error('badpass');S=o.data;return}
+ if(!remoteOK)throw new Error('offline');
+ seedState();save();}
+function save(){setStatus('جاري الحفظ…');clearTimeout(saveTimer);
+ saveTimer=setTimeout(async()=>{
+  try{const blob=await encJSON({check:'mohaseb-ok',v:1,data:S});try{localStorage.setItem(KEY,blob)}catch(e){}
+   await remotePut(blob);remoteOK=true;setStatus('تم الحفظ ✓')}
+  catch(e){setStatus('محفوظ على الجهاز فقط — خطأ اتصال');saveTimer=setTimeout(()=>save(),15000)}
+ },600)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+const fmt=n=>n==null?'-':Number(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const party=id=>S.parties.find(p=>p.id===id);
+const proj=id=>S.projects.find(p=>p.id===id);
+const projName=id=>{const p=proj(id);return p?p.name:id};
+function pTxns(pid,projId){return S.txns.filter(t=>t.partyId===pid&&(!projId||t.proj===projId))}
+function cTotals(list){let certs=0,deds=0,pays=0;
+ list.forEach(t=>{if(t.kind==='cert'){certs+=t.amount;(t.ded||[]).forEach(d=>deds+=d.a)}else if(t.kind==='pay')pays+=t.amount});
+ return{certs,deds,pays,net:certs-deds,bal:certs-deds-pays}}
+function sTotals(list){let ord=0,inv=0,pays=0;
+ list.forEach(t=>{if(t.kind==='order'){ord+=t.amount;inv+=(t.inv||0)}else if(t.kind==='pay')pays+=t.amount});
+ return{ord,inv,notInv:ord-inv,pays,bal:ord-pays}}
+function partyProjects(p){const s=new Set();S.txns.forEach(t=>{if(t.partyId===p.id)s.add(t.proj)});return[...s]}
+
+// ============ التنقل ============
+const TABS=[['dash','الرئيسية'],['contractors','المقاولون'],['suppliers','الموردون'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['settings','الإعدادات']];
+let cur='dash',stmtPid='',stmtProj='',fltQ='',fltProj='';
+function go(t){cur=t;try{history.replaceState(null,'','#'+t+(t==='stmt'&&stmtPid?':'+stmtPid:''))}catch(e){}render()}
+const dlg=document.getElementById('dlg'),dlgBody=document.getElementById('dlgBody'),dlgTitle=document.getElementById('dlgTitle');
+function openDlg(title,html){dlgTitle.textContent=title;dlgBody.innerHTML=html;dlg.showModal()}
+function render(){
+ document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${cur===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
+ const m=document.getElementById('main');
+ ({dash:renderDash,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),custody:renderCustody,stmt:renderStmt,projects:renderProjects,settings:renderSettings})[cur]();
+}
+// ============ الرئيسية ============
+function renderDash(){
+ const ct=S.parties.filter(p=>p.type==='contractor'),st=S.parties.filter(p=>p.type==='supplier');
+ const C=cTotals(S.txns.filter(t=>party(t.partyId).type==='contractor'));
+ const V=sTotals(S.txns.filter(t=>party(t.partyId).type==='supplier'));
+ let cust=0;S.custody.forEach(c=>{cust+=c.kind==='give'?c.amount:-c.amount});
+ main.innerHTML=`
+ <div class="card"><h2>إجماليات المقاولين (${ct.length})</h2><div class="grid c4">
+  <div class="kpi"><div class="l">إجمالي المستخلصات</div><div class="v">${fmt(C.certs)}</div></div>
+  <div class="kpi amb"><div class="l">إجمالي الاستقطاعات</div><div class="v">${fmt(C.deds)}</div></div>
+  <div class="kpi grn"><div class="l">إجمالي الدفعات</div><div class="v">${fmt(C.pays)}</div></div>
+  <div class="kpi red"><div class="l">الرصيد (صافي المستخلصات − الدفعات)</div><div class="v">${fmt(C.bal)}</div></div>
+ </div></div>
+ <div class="card"><h2>إجماليات الموردين (${st.length})</h2><div class="grid c4">
+  <div class="kpi"><div class="l">إجمالي أوامر التوريد</div><div class="v">${fmt(V.ord)}</div></div>
+  <div class="kpi grn"><div class="l">فواتير مرفوعة</div><div class="v">${fmt(V.inv)}</div></div>
+  <div class="kpi amb"><div class="l">فواتير لم ترفع</div><div class="v">${fmt(V.notInv)}</div></div>
+  <div class="kpi"><div class="l">إجمالي الدفعات</div><div class="v">${fmt(V.pays)}</div></div>
+ </div></div>
+ <div class="card"><h2>العهد</h2><div class="grid c3">
+  <div class="kpi ${cust>0?'amb':'grn'}"><div class="l">إجمالي العهد القائمة</div><div class="v">${fmt(cust)}</div></div>
+ </div></div>
+ <div class="card"><h2>إجماليات حسب المشروع</h2><div style="overflow-x:auto"><table>
+  <tr><th>المشروع</th><th>مستخلصات مقاولين</th><th>دفعات مقاولين</th><th>رصيد مقاولين</th><th>أوامر توريد</th><th>دفعات موردين</th><th>رصيد موردين</th></tr>
+  ${S.projects.map(p=>{const tx=S.txns.filter(t=>t.proj===p.id);
+   const cc=cTotals(tx.filter(t=>party(t.partyId).type==='contractor'));
+   const vv=sTotals(tx.filter(t=>party(t.partyId).type==='supplier'));
+   return`<tr><td><b>${esc(p.name)}</b><div class="mut">${esc(p.loc||'')}</div></td>
+   <td class="num">${fmt(cc.certs)}</td><td class="num">${fmt(cc.pays)}</td><td class="num">${fmt(cc.bal)}</td>
+   <td class="num">${fmt(vv.ord)}</td><td class="num">${fmt(vv.pays)}</td><td class="num">${fmt(vv.bal)}</td></tr>`}).join('')}
+ </table></div></div>`;
+}
+// ============ قوائم الأطراف ============
+function renderParties(type){
+ const isC=type==='contractor';
+ const list=S.parties.filter(p=>p.type===type)
+  .filter(p=>!fltQ||p.name.includes(fltQ)||(p.works||'').includes(fltQ)||p.code.includes(fltQ))
+  .filter(p=>!fltProj||partyProjects(p).includes(fltProj));
+ const sums=list.map(p=>({p,t:isC?cTotals(pTxns(p.id)):sTotals(pTxns(p.id))}));
+ const GT=isC?cTotals(sums.flatMap(s=>pTxns(s.p.id))):sTotals(sums.flatMap(s=>pTxns(s.p.id)));
+ main.innerHTML=`
+ <div class="card"><div class="bar">
+  <input style="max-width:220px" placeholder="بحث بالاسم أو الكود أو الأعمال" value="${esc(fltQ)}" oninput="fltQ=this.value;renderParties('${type}')">
+  <select style="max-width:170px" onchange="fltProj=this.value;renderParties('${type}')"><option value="">كل المشاريع</option>${S.projects.map(p=>`<option value="${p.id}" ${fltProj===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+  <span class="sp"></span>
+  <button class="btn" onclick="addParty('${type}')">+ ${isC?'مقاول':'مورد'} جديد</button>
+ </div>
+ <div class="mut" style="margin-bottom:8px">${list.length} ${isC?'مقاول':'مورد'}</div>
+ <div style="overflow-x:auto"><table><tr>
+  <th>كود</th><th>الاسم</th><th>الأعمال</th>${isC?'<th>القسم</th>':''}<th>المشاريع</th>
+  ${isC?'<th>المستخلصات</th><th>الاستقطاعات</th><th>الدفعات</th><th>الرصيد</th>':'<th>أوامر التوريد</th><th>فواتير مرفوعة</th><th>لم ترفع</th><th>الدفعات</th><th>الرصيد</th>'}<th></th></tr>
+ ${sums.map(({p,t})=>`<tr>
+  <td>${esc(p.code)}</td>
+  <td><b>${esc(p.name)}</b>${p.role&&ROLES[p.role]&&p.role!=='contractor'?` <span class="chip type">${ROLES[p.role]}</span>`:''}</td>
+  <td class="mut">${esc(p.works||'')}</td>${isC?`<td class="mut">${esc(p.sec||'')}</td>`:''}
+  <td class="mut">${partyProjects(p).map(x=>esc(projName(x))).join('، ')||'-'}</td>
+  ${isC?`<td class="num">${fmt(t.certs)}</td><td class="num">${fmt(t.deds)}</td><td class="num">${fmt(t.pays)}</td><td class="num"><b>${fmt(t.bal)}</b></td>`
+      :`<td class="num">${fmt(t.ord)}</td><td class="num">${fmt(t.inv)}</td><td class="num">${fmt(t.notInv)}</td><td class="num">${fmt(t.pays)}</td><td class="num"><b>${fmt(t.bal)}</b></td>`}
+  <td class="noprint"><button class="btn sm ghost" onclick="stmtPid='${p.id}';go('stmt')">كشف</button>
+   <button class="btn sm ghost" onclick="editParty('${p.id}')">تعديل</button></td></tr>`).join('')}
+ <tr class="ttl"><td colspan="${isC?5:4}">الإجمالي</td>
+  ${isC?`<td class="num">${fmt(GT.certs)}</td><td class="num">${fmt(GT.deds)}</td><td class="num">${fmt(GT.pays)}</td><td class="num">${fmt(GT.bal)}</td>`
+      :`<td class="num">${fmt(GT.ord)}</td><td class="num">${fmt(GT.inv)}</td><td class="num">${fmt(GT.notInv)}</td><td class="num">${fmt(GT.pays)}</td><td class="num">${fmt(GT.bal)}</td>`}<td></td></tr>
+ </table></div></div>`;
+}
+// ============ كشف الحساب ============
+function renderStmt(){
+ const p=party(stmtPid);
+ const opts=S.parties.map(x=>`<option value="${x.id}" ${x.id===stmtPid?'selected':''}>${x.type==='contractor'?'م':'و'} ${x.code} — ${esc(x.name)}</option>`).join('');
+ if(!p){main.innerHTML=`<div class="card"><h2>كشف حساب</h2><div class="bar"><select style="max-width:340px" onchange="stmtPid=this.value;renderStmt()"><option value="">اختر المقاول أو المورد…</option>${opts}</select></div><div class="empty">اختر طرفاً لعرض كشف حسابه وطباعته</div></div>`;return}
+ const isC=p.type==='contractor';
+ const txns=pTxns(p.id,stmtProj).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+ const T=isC?cTotals(txns):sTotals(txns);
+ let run=0,rows='';
+ txns.forEach(t=>{
+  if(isC){
+   const ds=(t.ded||[]).reduce((s,d)=>s+d.a,0);
+   if(t.kind==='cert'){run+=t.amount-ds;rows+=`<tr><td>${t.date}</td><td><b>مستخلص</b>${t.note?` — ${esc(t.note)}`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+  }else{
+   if(t.kind==='order'){run+=t.amount;const st=(t.inv||0)>=t.amount?['ok','مرفوعة كلياً']:(t.inv||0)>0?['part','مرفوعة جزئياً']:['no','لم ترفع'];
+    rows+=`<tr><td>${t.date}</td><td><b>أمر توريد</b>${t.note?` — ${esc(t.note)}`:''} <span class="chip ${st[0]}">${st[1]}</span>${(t.inv||0)>0?`<div class="mut">فواتير مرفوعة: ${fmt(t.inv)} — متبقٍ: ${fmt(t.amount-(t.inv||0))}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm ghost" onclick="editOrder('${t.id}')">فاتورة</button> <button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+  }});
+ const dedSum={};txns.forEach(t=>(t.ded||[]).forEach(d=>{dedSum[d.t]=(dedSum[d.t]||0)+d.a}));
+ main.innerHTML=`
+ <div class="card noprint"><div class="bar">
+  <select style="max-width:340px" onchange="stmtPid=this.value;renderStmt()">${opts}</select>
+  <select style="max-width:160px" onchange="stmtProj=this.value;renderStmt()"><option value="">كل المشاريع</option>${S.projects.map(x=>`<option value="${x.id}" ${stmtProj===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+  <span class="sp"></span>
+  ${isC?`<button class="btn" onclick="addCert('${p.id}')">+ مستخلص</button>`:`<button class="btn" onclick="addOrder('${p.id}')">+ أمر توريد</button>`}
+  <button class="btn" onclick="addPay('${p.id}')">+ دفعة</button>
+  <button class="btn ghost" onclick="window.print()">🖨 طباعة</button>
+ </div></div>
+ <div class="card" id="stmtCard">
+  <div class="stmt-head"><h2>كشف حساب ${isC?'مقاول':'مورد'}</h2>
+   <div><b>${esc(p.name)}</b> — كود ${esc(p.code)}${p.works?` — ${esc(p.works)}`:''}${p.sec?` — ${esc(p.sec)}`:''}</div>
+   <div class="mut">${stmtProj?esc(projName(stmtProj)):partyProjects(p).map(x=>esc(projName(x))).join('، ')} · حتى ${new Date().toLocaleDateString('ar-EG')}</div></div>
+  <div class="grid ${isC?'c4':'c4'}" style="margin-bottom:12px">
+  ${isC?`<div class="kpi"><div class="l">إجمالي المستخلصات</div><div class="v">${fmt(T.certs)}</div></div>
+   <div class="kpi amb"><div class="l">إجمالي الاستقطاعات</div><div class="v">${fmt(T.deds)}</div></div>
+   <div class="kpi grn"><div class="l">إجمالي الدفعات</div><div class="v">${fmt(T.pays)}</div></div>
+   <div class="kpi red"><div class="l">الرصيد المستحق</div><div class="v">${fmt(T.bal)}</div></div>`
+  :`<div class="kpi"><div class="l">أوامر التوريد</div><div class="v">${fmt(T.ord)}</div></div>
+   <div class="kpi grn"><div class="l">فواتير مرفوعة</div><div class="v">${fmt(T.inv)}</div></div>
+   <div class="kpi amb"><div class="l">لم ترفع</div><div class="v">${fmt(T.notInv)}</div></div>
+   <div class="kpi red"><div class="l">الرصيد (أوامر − دفعات ${fmt(T.pays)})</div><div class="v">${fmt(T.bal)}</div></div>`}
+  </div>
+  ${isC&&Object.keys(dedSum).length?`<div class="sec">ملخص الاستقطاعات</div><div class="mut" style="margin-bottom:10px">${Object.entries(dedSum).map(([k,v])=>`${esc(k)}: <b>${fmt(v)}</b>`).join(' · ')}</div>`:''}
+  <div style="overflow-x:auto"><table>
+  ${isC?'<tr><th>التاريخ</th><th>البيان</th><th>المشروع</th><th>مستخلص</th><th>استقطاعات</th><th>دفعة</th><th>الرصيد</th><th></th></tr>'
+      :'<tr><th>التاريخ</th><th>البيان</th><th>المشروع</th><th>أمر توريد</th><th>دفعة</th><th>الرصيد</th><th></th></tr>'}
+  ${rows||`<tr><td colspan="8" class="empty">لا توجد حركات بعد — أضف ${isC?'مستخلصاً':'أمر توريد'} أو دفعة من الأزرار أعلاه</td></tr>`}
+  </table></div>
+ </div>`;
+}
+// ============ إدخالات ============
+function projOpts(sel){return S.projects.map(x=>`<option value="${x.id}" ${sel===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}
+function today(){return new Date().toISOString().slice(0,10)}
+function addParty(type){const isC=type==='contractor';
+ openDlg(isC?'مقاول جديد':'مورد جديد',`<div class="frow c2"><div><label>الكود</label><input id="f_code"></div><div><label>الاسم *</label><input id="f_name"></div></div>
+ <div class="frow c2"><div><label>الأعمال</label><input id="f_works"></div><div><label>${isC?'القسم (مدني/ميكانيكا/كهرباء)':'ملاحظة'}</label><input id="f_sec"></div></div>
+ ${isC?`<div class="frow c2"><div><label>النوع</label><select id="f_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div></div>`:''}
+ <button class="btn" onclick="saveParty('${type}')">حفظ</button>`)}
+function saveParty(type){const name=f_name.value.trim();if(!name)return;
+ S.parties.push({id:uid(),code:f_code.value.trim()||String(S.parties.length+1),type,name,works:f_works.value.trim(),sec:f_sec.value.trim(),role:type==='contractor'?f_role.value:'supplier',note:''});
+ save();dlg.close();render()}
+function editParty(id){const p=party(id);const isC=p.type==='contractor';
+ openDlg('تعديل: '+p.name,`<div class="frow c2"><div><label>الكود</label><input id="f_code" value="${esc(p.code)}"></div><div><label>الاسم</label><input id="f_name" value="${esc(p.name)}"></div></div>
+ <div class="frow c2"><div><label>الأعمال</label><input id="f_works" value="${esc(p.works||'')}"></div><div><label>القسم / ملاحظة</label><input id="f_sec" value="${esc(p.sec||'')}"></div></div>
+ ${isC?`<div class="frow c2"><div><label>النوع</label><select id="f_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${p.role===k?'selected':''}>${v}</option>`).join('')}</select></div></div>`:''}
+ <div class="bar"><button class="btn" onclick="updParty('${id}')">حفظ</button><span class="sp"></span><button class="btn danger" onclick="if(confirm('حذف الطرف وكل حركاته؟'))delParty('${id}')">حذف الطرف</button></div>`)}
+function updParty(id){const p=party(id);p.code=f_code.value.trim();p.name=f_name.value.trim();p.works=f_works.value.trim();p.sec=f_sec.value.trim();if(f_role)p.role=f_role.value;save();dlg.close();render()}
+function delParty(id){S.txns=S.txns.filter(t=>t.partyId!==id);S.parties=S.parties.filter(p=>p.id!==id);if(stmtPid===id)stmtPid='';save();dlg.close();render()}
+function addCert(pid){const p=party(pid);const pps=partyProjects(p);
+ openDlg('مستخلص جديد — '+p.name,`<div class="frow c3">
+  <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
+  <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
+  <div><label>قيمة المستخلص *</label><input id="f_amt" type="number" step="any" oninput="autoSite()"></div></div>
+ <div><label>بيان</label><input id="f_note" placeholder="مستخلص رقم …"></div>
+ <div class="sec">الاستقطاعات</div>
+ ${DED_TYPES.map(t=>`<div class="ded"><label>${t==='خدمة موقع'?`خدمة موقع (${S.settings.siteServicePct}%)`:t}</label><input data-ded="${esc(t)}" type="number" step="any" placeholder="0"></div>`).join('')}
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveCert('${pid}')">حفظ المستخلص</button></div>`)}
+function autoSite(){const a=parseFloat(f_amt.value)||0;const el=document.querySelector('[data-ded="خدمة موقع"]');if(el)el.value=(a*S.settings.siteServicePct/100).toFixed(2)}
+function saveCert(pid){const a=parseFloat(f_amt.value);if(!a)return;
+ const ded=[];document.querySelectorAll('[data-ded]').forEach(el=>{const v=parseFloat(el.value);if(v>0)ded.push({t:el.dataset.ded,a:v})});
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'cert',amount:a,date:f_date.value,note:f_note.value.trim(),ded});save();dlg.close();render()}
+function addOrder(pid){const p=party(pid);const pps=partyProjects(p);
+ openDlg('أمر توريد جديد — '+p.name,`<div class="frow c3">
+  <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
+  <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
+  <div><label>قيمة أمر التوريد *</label><input id="f_amt" type="number" step="any"></div></div>
+ <div class="frow c2"><div><label>قيمة الفاتورة المرفوعة (لو اترفعت)</label><input id="f_inv" type="number" step="any" value="0"></div>
+ <div><label>بيان</label><input id="f_note" placeholder="أمر توريد رقم …"></div></div>
+ <button class="btn" onclick="saveOrder('${pid}')">حفظ</button>`)}
+function saveOrder(pid){const a=parseFloat(f_amt.value);if(!a)return;
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'order',amount:a,inv:parseFloat(f_inv.value)||0,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
+function editOrder(tid){const t=S.txns.find(x=>x.id===tid);
+ openDlg('تحديث الفاتورة',`<p class="mut" style="margin-bottom:8px">أمر توريد بقيمة ${fmt(t.amount)} — مرفوع حالياً ${fmt(t.inv||0)}</p>
+ <div><label>إجمالي الفواتير المرفوعة حتى الآن</label><input id="f_inv" type="number" step="any" value="${t.inv||0}"></div>
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="t=S.txns.find(x=>x.id==='${tid}');t.inv=parseFloat(f_inv.value)||0;save();dlg.close();render()">حفظ</button></div>`)}
+function addPay(pid){const p=party(pid);const pps=partyProjects(p);
+ openDlg('دفعة جديدة — '+p.name,`<div class="frow c3">
+  <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
+  <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
+  <div><label>المبلغ *</label><input id="f_amt" type="number" step="any"></div></div>
+ <div><label>بيان</label><input id="f_note"></div>
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="savePay('${pid}')">حفظ الدفعة</button></div>`)}
+function savePay(pid){const a=parseFloat(f_amt.value);if(!a)return;
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'pay',amount:a,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
+function delTxn(id){if(!confirm('حذف هذه الحركة؟'))return;S.txns=S.txns.filter(t=>t.id!==id);save();render()}
+// ============ العهد ============
+function renderCustody(){
+ const persons=[...new Set(S.custody.map(c=>c.person))];
+ const bal=p=>S.custody.filter(c=>c.person===p).reduce((s,c)=>s+(c.kind==='give'?c.amount:-c.amount),0);
+ const rows=[...S.custody].sort((a,b)=>a.date<b.date?-1:1).map(c=>`<tr><td>${c.date}</td><td><b>${esc(c.person)}</b></td>
+  <td>${{give:'صرف عهدة',settle:'تسوية / مصروف',ret:'مرتجع'}[c.kind]}${c.note?` — ${esc(c.note)}`:''}</td>
+  <td>${c.proj?esc(projName(c.proj)):'-'}</td>
+  <td class="num">${c.kind==='give'?fmt(c.amount):'-'}</td><td class="num">${c.kind==='give'?'-':fmt(c.amount)}</td>
+  <td class="noprint"><button class="btn sm danger" onclick="if(confirm('حذف؟')){S.custody=S.custody.filter(x=>x.id!=='${c.id}');save();render()}">حذف</button></td></tr>`).join('');
+ main.innerHTML=`<div class="card"><div class="bar"><h2 style="margin:0">أستاذ العهد</h2><span class="sp"></span><button class="btn" onclick="addCustody()">+ حركة عهدة</button></div>
+ <div class="grid c3" style="margin:10px 0">${persons.map(p=>`<div class="kpi ${bal(p)>0?'amb':'grn'}"><div class="l">${esc(p)}</div><div class="v">${fmt(bal(p))}</div></div>`).join('')||'<div class="empty">لا توجد عهد بعد</div>'}</div>
+ <table><tr><th>التاريخ</th><th>الاسم</th><th>البيان</th><th>المشروع</th><th>صرف</th><th>تسوية/مرتجع</th><th></th></tr>${rows}</table></div>`}
+function addCustody(){openDlg('حركة عهدة',`<div class="frow c2">
+ <div><label>الاسم *</label><input id="f_person" list="dl_p"><datalist id="dl_p">${[...new Set(S.custody.map(c=>c.person))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div>
+ <div><label>النوع</label><select id="f_kind"><option value="give">صرف عهدة</option><option value="settle">تسوية / مصروف</option><option value="ret">مرتجع</option></select></div></div>
+ <div class="frow c3"><div><label>المبلغ *</label><input id="f_amt" type="number" step="any"></div>
+ <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
+ <div><label>المشروع (اختياري)</label><select id="f_proj"><option value="">—</option>${projOpts('')}</select></div></div>
+ <div><label>بيان</label><input id="f_note"></div>
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveCustody()">حفظ</button></div>`)}
+function saveCustody(){const a=parseFloat(f_amt.value),pn=f_person.value.trim();if(!a||!pn)return;
+ S.custody.push({id:uid(),person:pn,kind:f_kind.value,amount:a,date:f_date.value,proj:f_proj.value,note:f_note.value.trim()});save();dlg.close();render()}
+// ============ المشاريع ============
+function renderProjects(){
+ main.innerHTML=`<div class="card"><div class="bar"><h2 style="margin:0">المشاريع</h2><span class="sp"></span><button class="btn" onclick="addProject()">+ مشروع جديد</button></div>
+ <table><tr><th>المشروع</th><th>الوصف / المكان</th><th>دفعات مقاولين</th><th>دفعات موردين</th><th></th></tr>
+ ${S.projects.map(p=>{const tx=S.txns.filter(t=>t.proj===p.id);
+  const cp=tx.filter(t=>t.kind==='pay'&&party(t.partyId).type==='contractor').reduce((s,t)=>s+t.amount,0);
+  const sp=tx.filter(t=>t.kind==='pay'&&party(t.partyId).type==='supplier').reduce((s,t)=>s+t.amount,0);
+  return`<tr><td><b>${esc(p.name)}</b></td><td class="mut">${esc(p.loc||'')}</td><td class="num">${fmt(cp)}</td><td class="num">${fmt(sp)}</td>
+  <td class="noprint"><button class="btn sm ghost" onclick="editProject('${p.id}')">تعديل</button></td></tr>`}).join('')}
+ </table></div>`}
+function addProject(){openDlg('مشروع جديد',`<div><label>اسم المشروع *</label><input id="f_pn"></div><div style="margin-top:8px"><label>الوصف / المكان</label><input id="f_pl"></div>
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="const n=f_pn.value.trim();if(!n)return;S.projects.push({id:'p'+uid(),name:n,loc:f_pl.value.trim()});save();dlg.close();render()">حفظ</button></div>`)}
+function editProject(id){const p=proj(id);openDlg('تعديل مشروع',`<div><label>الاسم</label><input id="f_pn" value="${esc(p.name)}"></div><div style="margin-top:8px"><label>الوصف</label><input id="f_pl" value="${esc(p.loc||'')}"></div>
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="p.name=f_pn.value.trim();p.loc=f_pl.value.trim();save();dlg.close();render()">حفظ</button><span class="sp"></span>
+ <button class="btn danger" onclick="if(confirm('حذف المشروع؟ (حركاته تبقى بلا مشروع مسمى)')){S.projects=S.projects.filter(x=>x.id!==p.id);save();dlg.close();render()}">حذف</button></div>`)}
+// ============ الإعدادات والنسخ ============
+function renderSettings(){
+ main.innerHTML=`<div class="card"><h2>الإعدادات</h2>
+ <div class="frow c2"><div><label>نسبة خدمة الموقع % (تُحسب تلقائياً على المستخلص)</label><input id="f_ssp" type="number" step="any" value="${S.settings.siteServicePct}"></div>
+ <div><label>اسم الشركة (يظهر في الطباعة)</label><input id="f_co" value="${esc(S.settings.coName||'')}"></div></div>
+ <button class="btn" onclick="S.settings.siteServicePct=parseFloat(f_ssp.value)||0;S.settings.coName=f_co.value.trim();save();render()">حفظ الإعدادات</button></div>
+ <div class="card"><h2>النسخ الاحتياطي</h2>
+ <p class="mut" style="margin-bottom:10px">البيانات محفوظة مشفرة على السيرفر وتتحدث تلقائياً من أي جهاز، مع نسخة محلية على الجهاز عند انقطاع النت. يفضل تصدير نسخة احتياطية من وقت لآخر.</p>
+ <div class="bar"><button class="btn" onclick="exportJSON()">⬇ تصدير نسخة احتياطية</button>
+ <button class="btn ghost" onclick="document.getElementById('imp').click()">⬆ استيراد نسخة</button>
+ <input id="imp" type="file" accept=".json" style="display:none" onchange="importJSON(this)">
+ <span class="sp"></span></div></div>`}
+function exportJSON(){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mohaseb-backup-'+today()+'.json';a.click()}
+function importJSON(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{S=JSON.parse(r.result);save();render();alert('تم الاستيراد')}catch(e){alert('ملف غير صالح')}};r.readAsText(f)}
+// ============ تشغيل ============
+document.getElementById('lock').style.display='flex';
+setTimeout(()=>document.getElementById('lockPass').focus(),100);
+async function unlock(){
+ const pass=document.getElementById('lockPass').value;
+ const err=document.getElementById('lockErr');
+ if(!pass){err.textContent='اكتب كلمة السر';return}
+ if(!window.crypto||!crypto.subtle){err.textContent='المتصفح ده مش بيدعم التشفير — حدّثه أو استخدم كروم';return}
+ err.textContent='جاري الدخول…';
+ try{
+  cryptoKey=await deriveKey(pass);
+  await load();
+  document.getElementById('lock').style.display='none';
+  const h0=(location.hash||'').slice(1);if(h0){const[hh,arg]=h0.split(':');if(TABS.some(t=>t[0]===hh)){cur=hh;if(hh==='stmt'&&arg)stmtPid=arg}}
+  window.addEventListener('hashchange',render);
+  render();
+  if(!remoteOK)setStatus('غير متصل — محفوظ على الجهاز فقط');
+ }catch(e){
+  cryptoKey=null;
+  if(e&&e.message==='offline')err.textContent='مفيش اتصال بالسيرفر — اتأكد من النت وجرب تاني';
+  else err.textContent='كلمة السر غير صحيحة';
+ }}
+window.unlock=unlock;
+</script>
+</body>
+</html>
