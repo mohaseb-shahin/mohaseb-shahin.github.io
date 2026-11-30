@@ -248,7 +248,7 @@ function curRead(a){const sel=document.getElementById('f_cur');if(!sel||sel.valu
  return{amount:r2(a*fx),cur:sel.value,famt:a,fx}}
 
 // ============ التنقل ============
-const TABS=[['dash','الرئيسية'],['charts','الرسوم'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['fx','فروق العملة'],['tools','الأدوات'],['alerts','التنبيهات'],['settings','الإعدادات']];
+const TABS=[['dash','الرئيسية'],['charts','الرسوم'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['rs','تقرير الموردين'],['rc','تقرير المقاولين'],['fx','فروق العملة'],['tools','الأدوات'],['alerts','التنبيهات'],['settings','الإعدادات']];
 let cur='dash',stmtPid='',stmtProj='',fltQ='',fltProj='';
 function go(t){cur=t;try{history.replaceState(null,'','#'+t+(t==='stmt'&&stmtPid?':'+stmtPid:''))}catch(e){}render()}
 const dlg=document.getElementById('dlg'),dlgBody=document.getElementById('dlgBody'),dlgTitle=document.getElementById('dlgTitle');
@@ -256,7 +256,7 @@ function openDlg(title,html){dlgTitle.textContent=title;dlgBody.innerHTML=html;d
 function render(){
  document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${cur===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
  const m=document.getElementById('main');
- ({dash:renderDash,charts:renderCharts,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),saraki:renderSaraki,custody:renderCustody,stmt:renderStmt,projects:renderProjects,reports:renderReports,fx:renderFx,tools:renderTools,alerts:renderAlerts,settings:renderSettings})[cur]();
+ ({dash:renderDash,charts:renderCharts,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),saraki:renderSaraki,custody:renderCustody,stmt:renderStmt,projects:renderProjects,reports:renderReports,rs:()=>renderMgmt('supplier'),rc:()=>renderMgmt('contractor'),fx:renderFx,tools:renderTools,alerts:renderAlerts,settings:renderSettings})[cur]();
 }
 // ============ الرئيسية ============
 function renderDash(){
@@ -416,7 +416,7 @@ function renderStmt(){
  txns.forEach(t=>{
   if(isC){
    const ds=(t.ded||[]).reduce((s,d)=>s+d.a,0);
-   if(t.kind==='cert'){const v=t.vat||0;run+=t.amount+v-ds;rows+=`<tr><td>${t.date}</td><td><b>مستخلص</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}${v?`<div class="mut">ضريبة القيمة المضافة (14%): ${fmt(v)}</div>`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   if(t.kind==='cert'){const v=t.vat||0;run+=t.amount+v-ds;rows+=`<tr><td>${t.date}</td><td><b>${t.asInv?'فاتورة':'مستخلص'}</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}${v?`<div class="mut">ضريبة القيمة المضافة (14%): ${fmt(v)}</div>`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
    else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }else if(isS){
    if(t.kind==='madin'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>مدين</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
@@ -486,9 +486,10 @@ function editParty(id){const p=party(id);const isC=p.type==='contractor',isS=p.t
  openDlg('تعديل: '+p.name,`<div class="frow c2"><div><label>الكود</label><input id="f_code" value="${esc(p.code)}"></div><div><label>الاسم</label><input id="f_name" value="${esc(p.name)}"></div></div>
  <div class="frow c2"><div><label>الأعمال</label><input id="f_works" value="${esc(p.works||'')}"></div><div><label>القسم / ملاحظة</label><input id="f_sec" value="${esc(p.sec||'')}"></div></div>
  ${isC||isS?`<div class="frow c2"><div><label>النوع</label><select id="f_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${p.role===k?'selected':''}>${v}</option>`).join('')}</select></div></div>`:''}
+ ${p.type==='supplier'?`<div class="frow c2"><div><label>الفواتير المرفوعة لهذا المورد اترفعت بواسطة</label><select id="f_invby"><option value="">غير محدد</option><option value="self" ${p.invBy==='self'?'selected':''}>المورد نفسه</option><option value="other" ${p.invBy==='other'?'selected':''}>جهة أخرى</option></select></div></div>`:''}
  <div class="frow c2"><div><label>مستبعد من المستحقات؟</label><select id="f_excl"><option value="">لا</option><option value="1" ${p.excluded?'selected':''}>نعم</option></select></div><div><label>سبب الاستبعاد</label><input id="f_excln" value="${esc(p.exclNote||'')}"></div></div>
  <div class="bar"><button class="btn" onclick="updParty('${id}')">حفظ</button><span class="sp"></span><button class="btn danger" onclick="if(confirm('حذف الطرف وكل حركاته؟'))delParty('${id}')">حذف الطرف</button></div>`)}
-function updParty(id){const p=party(id);p.code=f_code.value.trim();p.name=f_name.value.trim();p.works=f_works.value.trim();p.sec=f_sec.value.trim();if(f_role)p.role=f_role.value;p.excluded=f_excl.value==='1';p.exclNote=f_excln.value.trim();save();dlg.close();render()}
+function updParty(id){const p=party(id);p.code=f_code.value.trim();p.name=f_name.value.trim();p.works=f_works.value.trim();p.sec=f_sec.value.trim();{const fr=document.getElementById('f_role');if(fr)p.role=fr.value}p.excluded=f_excl.value==='1';{const ib=document.getElementById('f_invby');if(ib)p.invBy=ib.value}p.exclNote=f_excln.value.trim();save();dlg.close();render()}
 function delParty(id){S.txns=S.txns.filter(t=>t.partyId!==id);S.parties=S.parties.filter(p=>p.id!==id);if(stmtPid===id)stmtPid='';save();dlg.close();render()}
 function addCert(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('مستخلص جديد — '+p.name,`<div class="frow c3">
@@ -496,6 +497,7 @@ function addCert(pid){const p=party(pid);const pps=partyProjects(p);
   <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
   <div><label>قيمة المستخلص (الأعمال) *</label><input id="f_amt" type="number" step="any" oninput="certRecalc()"></div></div>
  <div><label>بيان</label><input id="f_note" placeholder="مستخلص رقم …"></div>
+ <div style="margin-top:6px"><label><input type="checkbox" id="f_asinv"> الحركة دي فاتورة من المقاول (بدل المستخلص)</label></div>
  <div class="sec">إضافات</div>
  <div class="ded"><label><input type="checkbox" data-chk="vat" onchange="certRecalc()"> ضريبة القيمة المضافة (14%)</label><input data-add="vat" type="number" step="any" placeholder="بدون" disabled oninput="certNet()"></div>
  <div class="sec">الاستقطاعات</div>
@@ -524,7 +526,7 @@ function certNet(){const a=parseFloat(f_amt.value)||0;
 function saveCert(pid){const a=parseFloat(f_amt.value);if(!a)return;
  const ded=[];document.querySelectorAll('[data-ded]').forEach(el=>{const v=parseFloat(el.value);if(v>0)ded.push({t:el.dataset.ded,a:v})});
  const vat=parseFloat((document.querySelector('[data-add="vat"]')||{}).value)||0;
- S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'cert',amount:a,vat,date:f_date.value,note:f_note.value.trim(),ded});save();dlg.close();render()}
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'cert',amount:a,vat,date:f_date.value,note:f_note.value.trim(),ded,...(f_asinv.checked?{asInv:true}:{})});save();dlg.close();render()}
 function addOrder(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('أمر توريد جديد — '+p.name,`<div class="frow c3">
   <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
@@ -805,6 +807,68 @@ async function fetchRates(){const m=document.getElementById('rtMsg');m.textConte
 function renderTools(){main.innerHTML=`<div class="card"><h2>أدوات الملفات</h2>
  <p class="mut" style="margin-bottom:10px">تحويل صور إلى PDF، دمج ملفات PDF، وتحويل Word إلى PDF. كل ده بيتم على جهازك وملفاتك ما بتترفعش لأي مكان. بتفتح في صفحة منفصلة.</p>
  <a class="btn" href="tools.html" target="_blank" style="text-decoration:none;display:inline-block">فتح أدوات الملفات</a></div>`}
+
+// ============ تقارير الإدارة (موردين / مقاولين) ============
+const DEP_ORDER=['مدني','ميكانيكا','كهرباء'];
+function deptOf(p){let k=(p.sec||'').trim();if(k==='مكانيكا')k='ميكانيكا';return k||'غير محدد'}
+function deptSort(ks){return ks.sort((a,b)=>{const i=DEP_ORDER.indexOf(a),j=DEP_ORDER.indexOf(b);return (i<0?9:i)-(j<0?9:j)||(a<b?-1:1)})}
+function depChart(map,title,color,unit){const ks=Object.keys(map);const arr=ks.map(k=>({l:k,v:map[k]})).sort((a,b)=>b.v-a.v);
+ const pos=arr.filter(x=>x.v>0);const hi=pos[0],lo=pos.length>1?pos[pos.length-1]:null;
+ return `<div class="card"><h2>${title}</h2>${barsHTML(arr,{c:color})}<div class="mut" style="margin-top:6px">${hi?`الأعلى: <b>${esc(hi.l)}</b> (${fmt(hi.v)}${unit||''})`:''}${lo?` — الأدنى: <b>${esc(lo.l)}</b> (${fmt(lo.v)}${unit||''})`:''}</div></div>`}
+function renderMgmt(kind){
+ const isS=kind==='supplier';
+ const ps=S.parties.filter(p=>p.type===kind);
+ const T=p=>{const tx=S.txns.filter(t=>t.partyId===p.id);return isS?sTotals(tx):cTotals(tx)};
+ const rows=ps.map(p=>({p,t:T(p),d:deptOf(p),tx:S.txns.filter(t=>t.partyId===p.id)}));
+ const deps=deptSort([...new Set([...DEP_ORDER,...rows.map(r=>r.d)])]);
+ const zero=()=>{const o={};deps.forEach(d=>o[d]=0);return o};
+ const total=rows.reduce((s,r)=>s+r.t.pays,0),paidN=rows.filter(r=>r.t.pays>0.005).length;
+ const dPay=zero();rows.forEach(r=>dPay[r.d]+=r.t.pays);
+ const now=new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'});
+ const head=`<div class="card noprint"><div class="bar"><h2 style="margin:0">${isS?'تقرير الموردين':'تقرير المقاولين'} للإدارة</h2><span class="sp"></span><button class="btn" onclick="window.print()">🖨 طباعة</button></div></div>
+ <div class="stmt-head"><div style="font-size:18px;font-weight:700">${esc(S.settings.coName||'محاسبة المقاولين والموردين')}</div><div style="font-size:15px;font-weight:700;color:var(--pri2)">${isS?'تقرير الموردين':'تقرير المقاولين'} — للإدارة</div><div class="mut">بتاريخ ${now}</div></div>`;
+ const kpi=(l,v,c)=>`<div class="kpi ${c||''}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
+ const tbl=(h,body)=>`<div style="overflow-x:auto"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${body}</table></div>`;
+ let out=head;
+ if(isS){
+  const raised=rows.reduce((s,r)=>s+r.t.inv,0),notR=rows.reduce((s,r)=>s+r.t.notInv,0),ord=rows.reduce((s,r)=>s+r.t.ord,0);
+  const grp=k=>rows.filter(r=>(r.p.invBy||'')===k&&r.t.inv>0.005).sort((a,b)=>b.t.inv-a.t.inv);
+  const gS=grp('self'),gO=grp('other'),gU=grp('');
+  const sum=a=>a.reduce((s,r)=>s+r.t.inv,0);
+  const notL=rows.filter(r=>r.t.notInv>0.005).sort((a,b)=>b.t.notInv-a.t.notInv);
+  const dInv=zero(),dNot=zero();rows.forEach(r=>r.tx.forEach(t=>{if(t.kind==='order'){if((t.inv||0)>0.005)dInv[r.d]++;if(t.amount-(t.inv||0)>0.005)dNot[r.d]++}}));
+  const list=(a)=>a.length?tbl(['المورد','القسم','قيمة الفواتير المرفوعة'],a.map(r=>`<tr><td><b>${esc(r.p.name)}</b></td><td>${esc(r.d)}</td><td class="num">${fmt(r.t.inv)}</td></tr>`).join('')):'<div class="empty">لا يوجد</div>';
+  out+=`<div class="grid c4">${kpi('عدد الموردين',fmt(rows.length))}${kpi('استلموا دفعات',fmt(paidN),'grn')}${kpi('إجمالي الدفعات',fmt(total),'grn')}${kpi('إجمالي أوامر التوريد',fmt(ord))}</div>
+  <div class="grid c3" style="margin-top:10px">${kpi('فواتير مرفوعة',fmt(raised),'grn')}${kpi('فواتير لم ترفع',fmt(notR),'amb')}${kpi('موردون عليهم فواتير لم ترفع',fmt(notL.length),'amb')}</div>
+  <div class="sec">الفواتير المرفوعة حسب من رفعها</div>
+  <div class="grid c3">${kpi('رفعها المورد نفسه',fmt(sum(gS)))}${kpi('رفعتها جهة أخرى',fmt(sum(gO)))}${kpi('لم يُحدد من رفعها',fmt(sum(gU)),'amb')}</div>
+  ${gU.length?`<div class="mut" style="margin:6px 0">لم يتحدد بعد من رفع فواتير ${gU.length} مورد. حدده من تعديل المورد (خانة "الفواتير المرفوعة بواسطة").</div>`:''}
+  <div class="card"><h2>فواتير رفعها الموردون أنفسهم (${gS.length})</h2>${list(gS)}</div>
+  <div class="card"><h2>فواتير رفعتها جهات أخرى عنهم (${gO.length})</h2>${list(gO)}</div>
+  ${gU.length?`<div class="card"><h2>فواتير مرفوعة ولم يُحدد من رفعها (${gU.length})</h2>${list(gU)}</div>`:''}
+  <div class="card"><h2>فواتير لم ترفع بعد (${notL.length} مورد)</h2>${notL.length?tbl(['المورد','القسم','أوامر التوريد','لم يُرفع'],notL.map(r=>`<tr><td><b>${esc(r.p.name)}</b></td><td>${esc(r.d)}</td><td class="num">${fmt(r.t.ord)}</td><td class="num"><b>${fmt(r.t.notInv)}</b></td></tr>`).join('')+`<tr class="ttl"><td colspan="3"><b>الإجمالي</b></td><td class="num"><b>${fmt(notR)}</b></td></tr>`):'<div class="empty">لا يوجد</div>'}</div>
+  <div class="sec">الرسوم حسب القسم</div>
+  <div class="grid c2">${depChart(dPay,'إجمالي الدفعات لكل قسم','#0f766e')}${depChart(dInv,'عدد الفواتير المرفوعة لكل قسم (أوامر)','#15803d',' فاتورة')}</div>
+  <div class="grid c2">${depChart(dNot,'عدد الفواتير التي لم ترفع لكل قسم (أوامر)','#b45309',' أمر')}${depChart((()=>{const o=zero();rows.forEach(r=>{if(r.t.notInv>0.005)o[r.d]+=r.t.notInv});return o})(),'قيمة الفواتير التي لم ترفع لكل قسم','#b91c1c')}</div>
+  <div class="card"><h2>دفعات كل مورد</h2>${(()=>{const pr=rows.filter(r=>r.t.pays>0.005).sort((a,b)=>b.t.pays-a.t.pays);return tbl(['كود','المورد','القسم','أوامر التوريد','الدفعات','فواتير مرفوعة','لم ترفع','الرصيد'],pr.map(r=>`<tr><td>${esc(r.p.code)}</td><td><b>${esc(r.p.name)}</b></td><td>${esc(r.d)}</td><td class="num">${fmt(r.t.ord)}</td><td class="num"><b>${fmt(r.t.pays)}</b></td><td class="num">${fmt(r.t.inv)}</td><td class="num">${fmt(r.t.notInv)}</td><td class="num">${fmt(r.t.bal)}</td></tr>`).join('')+`<tr class="ttl"><td colspan="4"><b>الإجمالي (${pr.length} مورد)</b></td><td class="num"><b>${fmt(total)}</b></td><td colspan="3"></td></tr>`)})()}
+  <div class="mut" style="margin-top:6px">موردون بدون أي دفعة: ${rows.length-paidN}</div></div>`;
+ }else{
+  const certN=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='cert'&&!t.asInv).length,0),invN=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='cert'&&t.asInv).length,0);
+  const certV=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='cert'&&!t.asInv).reduce((a,t)=>a+t.amount,0),0),invV=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='cert'&&t.asInv).reduce((a,t)=>a+t.amount,0),0);
+  const dCnt=zero(),dInvN=zero(),dCertN=zero();rows.forEach(r=>{dCnt[r.d]++;r.tx.forEach(t=>{if(t.kind==='cert'){if(t.asInv)dInvN[r.d]++;else dCertN[r.d]++}})});
+  const per=rows.map(r=>({r,c:r.tx.filter(t=>t.kind==='cert'&&!t.asInv).reduce((a,t)=>a+t.amount,0),i:r.tx.filter(t=>t.kind==='cert'&&t.asInv).reduce((a,t)=>a+t.amount,0)}));
+  const invL=per.filter(x=>x.i>0.005).sort((a,b)=>b.i-a.i);
+  out+=`<div class="grid c4">${kpi('عدد المقاولين',fmt(rows.length))}${kpi('استلموا دفعات',fmt(paidN),'grn')}${kpi('إجمالي الدفعات',fmt(total),'grn')}${kpi('إجمالي المستخلصات (أعمال)',fmt(certV))}</div>
+  <div class="grid c3" style="margin-top:10px">${kpi('عدد المستخلصات',fmt(certN))}${kpi('فواتير المقاولين (بدل المستخلص)',fmt(invN)+' / '+fmt(invV),'amb')}${kpi('إجمالي الاستقطاعات',fmt(rows.reduce((s,r)=>s+r.t.deds,0)))}</div>
+  ${certN+invN===0?'<div class="mut" style="margin:8px 0">لم تُسجل مستخلصات أو فواتير للمقاولين بعد، فالأرقام تعبر عن الدفعات فقط.</div>':''}
+  <div class="card"><h2>فواتير رفعها المقاولون (${invL.length})</h2>${invL.length?tbl(['المقاول','القسم','قيمة الفواتير'],invL.map(x=>`<tr><td><b>${esc(x.r.p.name)}</b></td><td>${esc(x.r.d)}</td><td class="num">${fmt(x.i)}</td></tr>`).join('')):'<div class="empty">لا يوجد</div>'}</div>
+  <div class="sec">الرسوم حسب القسم</div>
+  <div class="grid c2">${depChart(dPay,'إجمالي الدفعات لكل قسم','#0f766e')}${depChart(dCnt,'عدد المقاولين لكل قسم','#7c3aed',' مقاول')}</div>
+  <div class="grid c2">${depChart(dInvN,'عدد فواتير المقاولين لكل قسم','#15803d',' فاتورة')}${depChart(dCertN,'عدد المستخلصات لكل قسم','#b45309',' مستخلص')}</div>
+  <div class="card"><h2>مستخلصات ودفعات كل مقاول</h2>${(()=>{const pr=per.filter(x=>x.r.t.pays>0.005||x.c>0||x.i>0).sort((a,b)=>b.r.t.pays-a.r.t.pays);return tbl(['كود','المقاول','القسم','مستخلصات','فواتير','الدفعات','الرصيد'],pr.map(x=>`<tr><td>${esc(x.r.p.code)}</td><td><b>${esc(x.r.p.name)}</b></td><td>${esc(x.r.d)}</td><td class="num">${fmt(x.c)}</td><td class="num">${fmt(x.i)}</td><td class="num"><b>${fmt(x.r.t.pays)}</b></td><td class="num">${fmt(x.r.t.bal)}</td></tr>`).join('')+`<tr class="ttl"><td colspan="3"><b>الإجمالي (${pr.length} مقاول)</b></td><td class="num"><b>${fmt(certV)}</b></td><td class="num"><b>${fmt(invV)}</b></td><td class="num"><b>${fmt(total)}</b></td><td></td></tr>`)})()}
+  <div class="mut" style="margin-top:6px">مقاولون بدون أي دفعة: ${rows.length-paidN}</div></div>`;
+ }
+ main.innerHTML=out}
 function renderSettings(){
  main.innerHTML=`<div class="card"><h2>الإعدادات</h2>
  <div class="frow c2"><div><label>نسبة خدمة الموقع % (تُحسب تلقائياً على المستخلص)</label><input id="f_ssp" type="number" step="any" value="${S.settings.siteServicePct}"></div>
