@@ -481,14 +481,18 @@ function delTxn(id){if(!confirm('حذف هذه الحركة؟'))return;S.txns=S.
 function renderCustody(){
  const persons=[...new Set(S.custody.map(c=>c.person))];
  const bal=p=>S.custody.filter(c=>c.person===p).reduce((s,c)=>s+(c.kind==='give'?c.amount:-c.amount),0);
+ let tG=0,tS=0;S.custody.forEach(c=>{if(c.kind==='give')tG+=c.amount;else tS+=c.amount});
  const rows=[...S.custody].sort((a,b)=>a.date<b.date?-1:1).map(c=>`<tr><td>${c.date}</td><td><b>${esc(c.person)}</b>${c.code?` <span class="mut">${esc(c.code)}</span>`:''}${c.dept?`<div class="mut">${esc(c.dept)}</div>`:''}</td>
   <td>${{give:'صرف عهدة',settle:'تسوية / مصروف',ret:'مرتجع'}[c.kind]}${c.note?` — ${esc(c.note)}`:''}</td>
   <td>${c.proj?esc(projName(c.proj)):'-'}</td>
   <td class="num">${c.kind==='give'?fmt(c.amount):'-'}</td><td class="num">${c.kind==='give'?'-':fmt(c.amount)}</td>
   <td class="noprint"><button class="btn sm danger" onclick="if(confirm('حذف؟')){S.custody=S.custody.filter(x=>x.id!=='${c.id}');save();render()}">حذف</button></td></tr>`).join('');
  main.innerHTML=`<div class="card"><div class="bar"><h2 style="margin:0">أستاذ العهد</h2><span class="sp"></span><button class="btn" onclick="addCustody()">+ حركة عهدة</button></div>
+ <div class="kpi amb" style="margin:10px 0"><div class="l">إجمالي العهد القائمة</div><div class="v">${fmt(tG-tS)}</div></div>
  <div class="grid c3" style="margin:10px 0">${persons.map(p=>{const inf=S.custody.find(c=>c.person===p&&c.dept);return `<div class="kpi ${bal(p)>0?'amb':'grn'}"><div class="l">${esc(p)}${inf?` <span class="mut" style="font-weight:400">${esc(inf.dept)}</span>`:''}</div><div class="v">${fmt(bal(p))}</div></div>`}).join('')||'<div class="empty">لا توجد عهد بعد</div>'}</div>
- <table><tr><th>التاريخ</th><th>الاسم</th><th>البيان</th><th>المشروع</th><th>صرف</th><th>تسوية/مرتجع</th><th></th></tr>${rows}</table></div>`}
+ <table><tr><th>التاريخ</th><th>الاسم</th><th>البيان</th><th>المشروع</th><th>صرف</th><th>تسوية/مرتجع</th><th></th></tr>${rows}
+ <tr class="ttl"><td colspan="4"><b>الإجمالي</b></td><td class="num"><b>${fmt(tG)}</b></td><td class="num"><b>${fmt(tS)}</b></td><td class="noprint"></td></tr></table>
+ <div class="sfinal"><span>إجمالي العهد القائمة (صرف − تسويات − مرتجع)</span><span class="n">${fmt(tG-tS)}</span></div></div>`}
 function addCustody(){openDlg('حركة عهدة',`<div class="frow c2">
  <div><label>الاسم *</label><input id="f_person" list="dl_p"><datalist id="dl_p">${[...new Set(S.custody.map(c=>c.person))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div>
  <div><label>النوع</label><select id="f_kind"><option value="give">صرف عهدة</option><option value="settle">تسوية / مصروف</option><option value="ret">مرتجع</option></select></div></div>
