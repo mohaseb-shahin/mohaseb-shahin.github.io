@@ -487,7 +487,7 @@ function renderCustody(){
   <td>${c.proj?esc(projName(c.proj)):'-'}</td>
   <td class="num">${c.kind==='give'?fmt(c.amount):'-'}</td><td class="num">${c.kind==='give'?'-':fmt(c.amount)}</td>
   <td class="noprint"><button class="btn sm danger" onclick="if(confirm('حذف؟')){S.custody=S.custody.filter(x=>x.id!=='${c.id}');save();render()}">حذف</button></td></tr>`).join('');
- main.innerHTML=`<div class="card"><div class="bar"><h2 style="margin:0">أستاذ العهد</h2><span class="sp"></span><button class="btn" onclick="addCustody()">+ حركة عهدة</button></div>
+ main.innerHTML=`<div class="card"><div class="bar"><h2 style="margin:0">أستاذ العهد</h2><span class="sp"></span><button class="btn noprint" onclick="addCustody()">+ حركة عهدة</button></div>
  <div class="kpi amb" style="margin:10px 0"><div class="l">إجمالي العهد القائمة</div><div class="v">${fmt(tG-tS)}</div></div>
  <div class="grid c3" style="margin:10px 0">${persons.map(p=>{const inf=S.custody.find(c=>c.person===p&&c.dept);return `<div class="kpi ${bal(p)>0?'amb':'grn'}"><div class="l">${esc(p)}${inf?` <span class="mut" style="font-weight:400">${esc(inf.dept)}</span>`:''}</div><div class="v">${fmt(bal(p))}</div></div>`}).join('')||'<div class="empty">لا توجد عهد بعد</div>'}</div>
  <table><tr><th>التاريخ</th><th>الاسم</th><th>البيان</th><th>المشروع</th><th>صرف</th><th>تسوية/مرتجع</th><th></th></tr>${rows}
