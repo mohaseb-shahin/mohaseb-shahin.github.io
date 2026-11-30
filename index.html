@@ -224,8 +224,31 @@ function sarTotals(list){let madin=0,pays=0;
  return{madin,pays,bal:madin-pays}}
 function partyProjects(p){const s=new Set();S.txns.forEach(t=>{if(t.partyId===p.id&&t.proj)s.add(t.proj)});return[...s]}
 
+
+// ============ العملات ============
+const CURS=['SAR','USD','AED','EUR','GBP'];
+const CURN={EGP:'جنيه',SAR:'ريال سعودي',USD:'دولار',AED:'درهم إماراتي',EUR:'يورو',GBP:'جنيه إسترليني'};
+const r2=n=>Math.round((Number(n)||0)*100)/100;
+function rateOf(c){const x=S.settings.rates&&S.settings.rates[c];return x>0?x:0}
+function curTag(t){return t&&t.cur?`<div class="mut fx">💱 ${t.cur} ${fmt(t.famt)} × ${fmt(t.fx)}</div>`:''}
+function curHTML(){return `<div class="frow c3" style="margin-top:8px"><div><label>العملة</label><select id="f_cur" onchange="curChg(1)"><option value="EGP">جنيه مصري (الأساسية)</option>${CURS.map(c=>`<option value="${c}">${c} — ${CURN[c]}</option>`).join('')}</select></div>
+ <div id="fxBox" style="display:none"><label>سعر الصرف وقت الحركة (جنيه لكل 1 <span id="fxc"></span>)</label><input id="f_fx" type="number" step="any" oninput="curChg(0)"></div>
+ <div id="fxEq" class="mut" style="align-self:end"></div></div>`}
+function curChg(fresh){const c=document.getElementById('f_cur').value,box=document.getElementById('fxBox');
+ if(c==='EGP'){box.style.display='none';document.getElementById('fxEq').innerHTML='';return}
+ box.style.display='';document.getElementById('fxc').textContent=c;
+ if(fresh){const r=rateOf(c);document.getElementById('f_fx').value=r||''}
+ curEq()}
+function curEq(){const sel=document.getElementById('f_cur');if(!sel||sel.value==='EGP')return;
+ const a=parseFloat((document.getElementById('f_amt')||{}).value)||0,fx=parseFloat(document.getElementById('f_fx').value)||0;
+ document.getElementById('fxEq').innerHTML=fx?`= <b>${fmt(r2(a*fx))}</b> جنيه`:'<span style="color:#b91c1c">اكتب سعر الصرف</span>'}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='f_amt')curEq()});
+function curRead(a){const sel=document.getElementById('f_cur');if(!sel||sel.value==='EGP')return{amount:a};
+ const fx=parseFloat(document.getElementById('f_fx').value);if(!(fx>0)){alert('اكتب سعر الصرف وقت الحركة');return null}
+ return{amount:r2(a*fx),cur:sel.value,famt:a,fx}}
+
 // ============ التنقل ============
-const TABS=[['dash','الرئيسية'],['charts','الرسوم'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['alerts','التنبيهات'],['settings','الإعدادات']];
+const TABS=[['dash','الرئيسية'],['charts','الرسوم'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['fx','فروق العملة'],['alerts','التنبيهات'],['settings','الإعدادات']];
 let cur='dash',stmtPid='',stmtProj='',fltQ='',fltProj='';
 function go(t){cur=t;try{history.replaceState(null,'','#'+t+(t==='stmt'&&stmtPid?':'+stmtPid:''))}catch(e){}render()}
 const dlg=document.getElementById('dlg'),dlgBody=document.getElementById('dlgBody'),dlgTitle=document.getElementById('dlgTitle');
@@ -233,7 +256,7 @@ function openDlg(title,html){dlgTitle.textContent=title;dlgBody.innerHTML=html;d
 function render(){
  document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${cur===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
  const m=document.getElementById('main');
- ({dash:renderDash,charts:renderCharts,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),saraki:renderSaraki,custody:renderCustody,stmt:renderStmt,projects:renderProjects,reports:renderReports,alerts:renderAlerts,settings:renderSettings})[cur]();
+ ({dash:renderDash,charts:renderCharts,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),saraki:renderSaraki,custody:renderCustody,stmt:renderStmt,projects:renderProjects,reports:renderReports,fx:renderFx,alerts:renderAlerts,settings:renderSettings})[cur]();
 }
 // ============ الرئيسية ============
 function renderDash(){
@@ -393,16 +416,16 @@ function renderStmt(){
  txns.forEach(t=>{
   if(isC){
    const ds=(t.ded||[]).reduce((s,d)=>s+d.a,0);
-   if(t.kind==='cert'){const v=t.vat||0;run+=t.amount+v-ds;rows+=`<tr><td>${t.date}</td><td><b>مستخلص</b>${t.note?` — ${esc(t.note)}`:''}${v?`<div class="mut">ضريبة القيمة المضافة (14%): ${fmt(v)}</div>`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
-   else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   if(t.kind==='cert'){const v=t.vat||0;run+=t.amount+v-ds;rows+=`<tr><td>${t.date}</td><td><b>مستخلص</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}${v?`<div class="mut">ضريبة القيمة المضافة (14%): ${fmt(v)}</div>`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }else if(isS){
-   if(t.kind==='madin'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>مدين</b>${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
-   else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة سراكي${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   if(t.kind==='madin'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>مدين</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة سراكي${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }else{
    if(t.kind==='order'){run+=t.amount;const st=(t.inv||0)>=t.amount?['ok','مرفوعة كلياً']:(t.inv||0)>0?['part','مرفوعة جزئياً']:['no','لم ترفع'];
-    rows+=`<tr><td>${t.date}</td><td><b>أمر توريد</b>${t.note?` — ${esc(t.note)}`:''} <span class="chip ${st[0]}">${st[1]}</span>${(t.inv||0)>0?`<div class="mut">فواتير مرفوعة: ${fmt(t.inv)} — متبقٍ: ${fmt(t.amount-(t.inv||0))}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm ghost" onclick="editOrder('${t.id}')">فاتورة</button> <button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
-   else if(t.kind==='adj'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>تسوية</b>${t.note?` — ${esc(t.note)}`:''}</td><td>-</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
-   else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+    rows+=`<tr><td>${t.date}</td><td><b>أمر توريد</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)} <span class="chip ${st[0]}">${st[1]}</span>${(t.inv||0)>0?`<div class="mut">فواتير مرفوعة: ${fmt(t.inv)} — متبقٍ: ${fmt(t.amount-(t.inv||0))}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm ghost" onclick="editOrder('${t.id}')">فاتورة</button> <button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   else if(t.kind==='adj'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>تسوية</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>-</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }});
  const dedSum={};txns.forEach(t=>(t.ded||[]).forEach(d=>{dedSum[d.t]=(dedSum[d.t]||0)+d.a}));
  main.innerHTML=`
@@ -509,38 +532,40 @@ function addOrder(pid){const p=party(pid);const pps=partyProjects(p);
   <div><label>قيمة أمر التوريد *</label><input id="f_amt" type="number" step="any"></div></div>
  <div class="frow c2"><div><label>قيمة الفاتورة المرفوعة (لو اترفعت)</label><input id="f_inv" type="number" step="any" value="0"></div>
  <div><label>بيان</label><input id="f_note" placeholder="أمر توريد رقم …"></div></div>
- <button class="btn" onclick="saveOrder('${pid}')">حفظ</button>`)}
-function saveOrder(pid){const a=parseFloat(f_amt.value);if(!a)return;
- S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'order',amount:a,inv:parseFloat(f_inv.value)||0,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
+ ${curHTML()}<div class="bar" style="margin-top:10px"><button class="btn" onclick="saveOrder('${pid}')">حفظ</button></div>`)}
+function saveOrder(pid){const a=parseFloat(f_amt.value);if(!a)return;const c=curRead(a);if(!c)return;
+ const iv=parseFloat(f_inv.value)||0;if(c.fx){c.finv=iv;c.inv=r2(iv*c.fx)}else c.inv=iv;
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'order',...c,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
 function addMadin(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('مدين جديد — '+p.name,`<div class="frow c3">
   <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
   <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
   <div><label>المبلغ *</label><input id="f_amt" type="number" step="any"></div></div>
  <div><label>بيان</label><input id="f_note" placeholder="مستحق شهر … / عدد أيام …"></div>
- <button class="btn" onclick="saveMadin('${pid}')">حفظ</button>`)}
-function saveMadin(pid){const a=parseFloat(f_amt.value);if(!a)return;
- S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'madin',amount:a,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
-function editOrder(tid){const t=S.txns.find(x=>x.id===tid);
- openDlg('تحديث الفاتورة',`<p class="mut" style="margin-bottom:8px">أمر توريد بقيمة ${fmt(t.amount)} — مرفوع حالياً ${fmt(t.inv||0)}</p>
- <div><label>إجمالي الفواتير المرفوعة حتى الآن</label><input id="f_inv" type="number" step="any" value="${t.inv||0}"></div>
- <div class="bar" style="margin-top:10px"><button class="btn" onclick="t=S.txns.find(x=>x.id==='${tid}');t.inv=parseFloat(f_inv.value)||0;save();dlg.close();render()">حفظ</button></div>`)}
+ ${curHTML()}<div class="bar" style="margin-top:10px"><button class="btn" onclick="saveMadin('${pid}')">حفظ</button></div>`)}
+function saveMadin(pid){const a=parseFloat(f_amt.value);if(!a)return;const c=curRead(a);if(!c)return;
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'madin',...c,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
+function editOrder(tid){const t=S.txns.find(x=>x.id===tid);const f=!!t.cur;
+ openDlg('تحديث الفاتورة',`<p class="mut" style="margin-bottom:8px">أمر توريد بقيمة ${f?t.cur+' '+fmt(t.famt):fmt(t.amount)} — مرفوع حالياً ${f?t.cur+' '+fmt(t.finv||0):fmt(t.inv||0)}</p>
+ <div><label>إجمالي الفواتير المرفوعة حتى الآن${f?' ('+t.cur+')':''}</label><input id="f_inv" type="number" step="any" value="${f?(t.finv||0):(t.inv||0)}"></div>
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveInv('${tid}')">حفظ</button></div>`)}
+function saveInv(tid){const t=S.txns.find(x=>x.id===tid);const v=parseFloat(f_inv.value)||0;if(t.cur){t.finv=v;t.inv=r2(v*t.fx)}else t.inv=v;save();dlg.close();render()}
 function addPay(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('دفعة جديدة — '+p.name,`<div class="frow c3">
   <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
   <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
   <div><label>المبلغ *</label><input id="f_amt" type="number" step="any"></div></div>
  <div><label>بيان</label><input id="f_note"></div>
- <div class="bar" style="margin-top:10px"><button class="btn" onclick="savePay('${pid}')">حفظ الدفعة</button></div>`)}
-function savePay(pid){const a=parseFloat(f_amt.value);if(!a)return;
- S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'pay',amount:a,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
+ ${curHTML()}<div class="bar" style="margin-top:10px"><button class="btn" onclick="savePay('${pid}')">حفظ الدفعة</button></div>`)}
+function savePay(pid){const a=parseFloat(f_amt.value);if(!a)return;const c=curRead(a);if(!c)return;
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'pay',...c,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
 function addAdj(pid){const p=party(pid);openDlg('تسوية رصيد — '+esc(p.name),`<div class="frow c2">
   <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
   <div><label>المبلغ * (موجب يزيد المستحق للمورد / سالب ينقصه)</label><input id="f_amt" type="number" step="any"></div></div>
  <div><label>بيان</label><input id="f_note" value="تسوية رصيد"></div>
- <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveAdj('${pid}')">حفظ التسوية</button></div>`)}
-function saveAdj(pid){const a=parseFloat(f_amt.value);if(!a)return;
- S.txns.push({id:uid(),partyId:pid,proj:'',kind:'adj',amount:a,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
+ ${curHTML()}<div class="bar" style="margin-top:10px"><button class="btn" onclick="saveAdj('${pid}')">حفظ التسوية</button></div>`)}
+function saveAdj(pid){const a=parseFloat(f_amt.value);if(!a)return;const c=curRead(a);if(!c)return;
+ S.txns.push({id:uid(),partyId:pid,proj:'',kind:'adj',...c,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
 function delTxn(id){if(!confirm('حذف هذه الحركة؟'))return;S.txns=S.txns.filter(t=>t.id!==id);save();render()}
 // ============ العهد ============
 function renderCustody(){
@@ -745,6 +770,38 @@ function addAlert(){openDlg('تنبيه جديد',`<div><label>نص التنبي
 function editAlert(id){const a=(S.alerts||[]).find(x=>x.id===id);openDlg('تعديل تنبيه',`<div><label>نص التنبيه</label><input id="f_at" value="${esc(a.text)}"></div><div style="margin-top:8px"><label>التاريخ</label><input id="f_ad" type="date" value="${a.date||''}"></div>
  <div class="bar" style="margin-top:10px"><button class="btn" onclick="a.text=f_at.value.trim();a.date=f_ad.value;save();dlg.close();render()">حفظ</button></div>`)}
 function doneAlert(id){const a=(S.alerts||[]).find(x=>x.id===id);if(a){a.done=true;save();render()}}
+
+// ============ فروق العملة ============
+const KLBL={order:'أمر توريد',madin:'مدين',pay:'دفعة',adj:'تسوية'};
+function renderFx(){
+ const R=S.settings.rates||{};const dt=S.settings.ratesDate||'';
+ const ft=S.txns.filter(t=>t.cur).sort((a,b)=>a.date<b.date?-1:1);
+ const now=t=>{const r=rateOf(t.cur);return r?r2(t.famt*r):null};
+ const sign=t=>t.kind==='pay'?-1:1;
+ // per party + currency
+ const grp={};ft.forEach(t=>{const k=t.partyId+'|'+t.cur;const g=grp[k]||(grp[k]={pid:t.partyId,cur:t.cur,bf:0,be:0});g.bf+=sign(t)*t.famt;g.be+=sign(t)*t.amount});
+ const gl=Object.values(grp);let totByCur={};
+ const grows=gl.map(g=>{const r=rateOf(g.cur);const nowE=r?r2(g.bf*r):null;const d=nowE==null?null:r2(nowE-g.be);
+  if(d!=null){totByCur[g.cur]=(totByCur[g.cur]||0)+d}
+  const p=party(g.pid);return `<tr><td><b>${esc(p?p.name:'')}</b></td><td>${g.cur}</td><td class="num">${fmt(r2(g.bf))}</td><td class="num">${fmt(r2(g.be))}</td><td class="num">${nowE==null?'—':fmt(nowE)}</td><td class="num" style="font-weight:700;color:${d>0?'#b45309':d<0?'#15803d':'inherit'}">${d==null?'اكتب سعر اليوم':(d>0?'+':'')+fmt(d)}</td></tr>`}).join('');
+ const trows=ft.map(t=>{const n=now(t);const d=n==null?null:r2(n-t.amount);const p=party(t.partyId);
+  return `<tr><td>${t.date}</td><td><b>${esc(p?p.name:'')}</b></td><td>${KLBL[t.kind]||t.kind}</td><td>${t.cur} ${fmt(t.famt)}</td><td class="num">${fmt(t.fx)}</td><td class="num">${fmt(t.amount)}</td><td class="num">${n==null?'—':fmt(n)}</td><td class="num">${d==null?'—':(d>0?'+':'')+fmt(d)}</td></tr>`}).join('');
+ const tot=Object.keys(totByCur).map(c=>`<span class="chip">${c}: ${totByCur[c]>0?'+':''}${fmt(r2(totByCur[c]))} جنيه</span>`).join(' ');
+ main.innerHTML=`<div class="card"><h2>أسعار اليوم (جنيه مقابل 1 وحدة)</h2>
+ <p class="mut" style="margin-bottom:8px">اكتب سعر اليوم بنفسك. السعر ده بس بيستخدم في حساب فروق العملة وفي تعبئة سعر الحركة الجديدة، وتقدر تغيره في أي حركة. الجنيه هو العملة الأساسية وكل الإجماليات في البرنامج بالجنيه بسعر وقت الحركة.</p>
+ <div class="grid c3">${CURS.map(c=>`<div><label>${c} — ${CURN[c]}</label><input id="rt_${c}" type="number" step="any" value="${R[c]||''}"></div>`).join('')}</div>
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveRates()">حفظ الأسعار</button> <button class="btn ghost" onclick="fetchRates()">جلب سعر السوق العالمي (اختياري)</button><span class="mut" id="rtMsg">${dt?'آخر تحديث: '+esc(dt):''}</span></div></div>
+ <div class="card"><h2>فروق العملة على الأرصدة</h2>
+ <p class="mut" style="margin-bottom:8px">رصيد كل طرف بالعملة الأجنبية (دائن − مدين) مقارنة بقيمته بالجنيه وقت الحركات وبسعر اليوم. الفرق = قيمته بسعر اليوم − قيمته بسعر الحركات. الأرقام معلوماتية ولا تدخل في الأرصدة.</p>
+ ${gl.length?`<table><tr><th>الطرف</th><th>العملة</th><th>الرصيد بالعملة</th><th>بالجنيه بسعر الحركات</th><th>بالجنيه بسعر اليوم</th><th>فرق العملة</th></tr>${grows}</table><div style="margin-top:8px">${tot}</div>`:'<div class="empty">لا توجد حركات بعملة أجنبية بعد. عند إضافة دفعة أو أمر توريد اختار العملة.</div>'}</div>
+ ${ft.length?`<div class="card"><h2>الحركات بعملة أجنبية</h2><table><tr><th>التاريخ</th><th>الطرف</th><th>النوع</th><th>المبلغ</th><th>سعر الحركة</th><th>بالجنيه وقت الحركة</th><th>بالجنيه بسعر اليوم</th><th>الفرق</th></tr>${trows}</table></div>`:''}`}
+function saveRates(){const R={};CURS.forEach(c=>{const v=parseFloat(document.getElementById('rt_'+c).value);if(v>0)R[c]=v});
+ S.settings.rates=R;S.settings.ratesDate=today();save();render()}
+async function fetchRates(){const m=document.getElementById('rtMsg');m.textContent=' جاري الجلب…';
+ try{const r=await fetch('https://open.er-api.com/v6/latest/EGP');const d=await r.json();if(d.result!=='success')throw 0;
+  CURS.forEach(c=>{const x=d.rates[c];if(x>0)document.getElementById('rt_'+c).value=(Math.round(100000/x)/100000)});
+  m.innerHTML=' تم الجلب من open.er-api.com (سعر السوق العالمي، ممكن يختلف عن سعر البنك أو السوق عندك). راجع الأرقام وعدّلها لو لازم، وبعدين اضغط <b>حفظ الأسعار</b>. لسه ما اتحفظش.'}
+ catch(e){m.textContent=' ما قدرتش أجيب الأسعار. اكتبها بنفسك.'}}
 function renderSettings(){
  main.innerHTML=`<div class="card"><h2>الإعدادات</h2>
  <div class="frow c2"><div><label>نسبة خدمة الموقع % (تُحسب تلقائياً على المستخلص)</label><input id="f_ssp" type="number" step="any" value="${S.settings.siteServicePct}"></div>
