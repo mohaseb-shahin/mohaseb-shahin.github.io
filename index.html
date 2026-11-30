@@ -248,7 +248,7 @@ function curRead(a){const sel=document.getElementById('f_cur');if(!sel||sel.valu
  return{amount:r2(a*fx),cur:sel.value,famt:a,fx}}
 
 // ============ التنقل ============
-const TABS=[['dash','الرئيسية'],['charts','الرسوم'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['fx','فروق العملة'],['alerts','التنبيهات'],['settings','الإعدادات']];
+const TABS=[['dash','الرئيسية'],['charts','الرسوم'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['fx','فروق العملة'],['tools','الأدوات'],['alerts','التنبيهات'],['settings','الإعدادات']];
 let cur='dash',stmtPid='',stmtProj='',fltQ='',fltProj='';
 function go(t){cur=t;try{history.replaceState(null,'','#'+t+(t==='stmt'&&stmtPid?':'+stmtPid:''))}catch(e){}render()}
 const dlg=document.getElementById('dlg'),dlgBody=document.getElementById('dlgBody'),dlgTitle=document.getElementById('dlgTitle');
@@ -256,7 +256,7 @@ function openDlg(title,html){dlgTitle.textContent=title;dlgBody.innerHTML=html;d
 function render(){
  document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${cur===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
  const m=document.getElementById('main');
- ({dash:renderDash,charts:renderCharts,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),saraki:renderSaraki,custody:renderCustody,stmt:renderStmt,projects:renderProjects,reports:renderReports,fx:renderFx,alerts:renderAlerts,settings:renderSettings})[cur]();
+ ({dash:renderDash,charts:renderCharts,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),saraki:renderSaraki,custody:renderCustody,stmt:renderStmt,projects:renderProjects,reports:renderReports,fx:renderFx,tools:renderTools,alerts:renderAlerts,settings:renderSettings})[cur]();
 }
 // ============ الرئيسية ============
 function renderDash(){
@@ -802,6 +802,9 @@ async function fetchRates(){const m=document.getElementById('rtMsg');m.textConte
   CURS.forEach(c=>{const x=d.rates[c];if(x>0)document.getElementById('rt_'+c).value=(Math.round(100000/x)/100000)});
   m.innerHTML=' تم الجلب من open.er-api.com (سعر السوق العالمي، ممكن يختلف عن سعر البنك أو السوق عندك). راجع الأرقام وعدّلها لو لازم، وبعدين اضغط <b>حفظ الأسعار</b>. لسه ما اتحفظش.'}
  catch(e){m.textContent=' ما قدرتش أجيب الأسعار. اكتبها بنفسك.'}}
+function renderTools(){main.innerHTML=`<div class="card"><h2>أدوات الملفات</h2>
+ <p class="mut" style="margin-bottom:10px">تحويل صور إلى PDF، دمج ملفات PDF، وتحويل Word إلى PDF. كل ده بيتم على جهازك وملفاتك ما بتترفعش لأي مكان. بتفتح في صفحة منفصلة.</p>
+ <a class="btn" href="tools.html" target="_blank" style="text-decoration:none;display:inline-block">فتح أدوات الملفات</a></div>`}
 function renderSettings(){
  main.innerHTML=`<div class="card"><h2>الإعدادات</h2>
  <div class="frow c2"><div><label>نسبة خدمة الموقع % (تُحسب تلقائياً على المستخلص)</label><input id="f_ssp" type="number" step="any" value="${S.settings.siteServicePct}"></div>
