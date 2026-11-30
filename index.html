@@ -129,19 +129,83 @@ async function remotePut(blob){const r=await fetch(BACKEND.url+'/rest/v1/'+BACKE
 const ROLES={contractor:'مقاول',design:'مهندس تصميم',rental:'ايجار معدات',labor:'عمالة يومية',broker:'مقاول عمولة',transport:'نقل موظفين',labor_supply:'مقاول عمالة'};
 let S;
 function seedState(){S={settings:{siteServicePct:0.5,coName:''},projects:[],parties:[],txns:[],custody:[]}}
+// ==SYNC-BEGIN==
+const PKEY='mohaseb.sync.v2';
+let baseRev=0,saveSeq=0,syncing=false,conflictState=null;
+function getMeta(){try{return JSON.parse(localStorage.getItem(PKEY)||'null')}catch(e){return null}}
+function setMeta(m){try{localStorage.setItem(PKEY,JSON.stringify(m))}catch(e){}}
+function envelope(rev,base){return encJSON({check:'mohaseb-ok',v:2,rev,base,data:S})}
+async function readEnv(b64){if(!b64)return null;const o=await decJSON(b64);if(!o||o.check!=='mohaseb-ok')throw new Error('badpass');return{rev:o.rev||0,base:o.base||0,data:o.data}}
 async function load(){
- let blob=null;
- try{blob=await remoteGet();remoteOK=true}catch(e){remoteOK=false}
- if(!blob){try{blob=localStorage.getItem(KEY)}catch(e){}}
- if(blob){const o=await decJSON(blob);if(!o||o.check!=='mohaseb-ok')throw new Error('badpass');S=o.data;return}
+ let remBlob=null;
+ try{remBlob=await remoteGet();remoteOK=true}catch(e){remoteOK=false}
+ const rem=await readEnv(remBlob);
+ let loc=null,lb=null;try{lb=localStorage.getItem(KEY)}catch(e){}
+ if(lb){try{loc=await readEnv(lb)}catch(e){if(!rem)throw e}}
+ const meta=getMeta()||{pending:false,base:loc?loc.rev:0};
+ conflictState=null;
+ if(rem&&!loc){S=rem.data;baseRev=rem.rev;return}
+ if(!rem&&loc){
+  if(!remoteOK){S=loc.data;baseRev=meta.base||0;if(!meta.pending)setMeta({pending:false,base:baseRev,rev:loc.rev});return}
+  S=loc.data;baseRev=0;setMeta({pending:true,base:0,rev:1});return}
+ if(rem&&loc){
+  if(!meta.pending){ if(rem.rev>=loc.rev){S=rem.data;baseRev=rem.rev;setMeta({pending:false,base:rem.rev,rev:rem.rev})}
+    else{S=loc.data;baseRev=rem.rev;setMeta({pending:true,base:rem.rev,rev:loc.rev})} return}
+  if(rem.rev===meta.base){S=loc.data;baseRev=rem.rev;return}
+  if(rem.rev===loc.rev&&JSON.stringify(rem.data)===JSON.stringify(loc.data)){S=rem.data;baseRev=rem.rev;setMeta({pending:false,base:rem.rev,rev:rem.rev});return}
+  S=loc.data;baseRev=meta.base;conflictState={local:loc.data,remote:rem};return}
  if(!remoteOK)throw new Error('offline');
- seedState();save();}
-function save(){setStatus('جاري الحفظ…');clearTimeout(saveTimer);
- saveTimer=setTimeout(async()=>{
-  try{const blob=await encJSON({check:'mohaseb-ok',v:1,data:S});try{localStorage.setItem(KEY,blob)}catch(e){}
-   await remotePut(blob);remoteOK=true;setStatus('تم الحفظ ✓')}
-  catch(e){setStatus('محفوظ على الجهاز فقط — خطأ اتصال');saveTimer=setTimeout(()=>save(),15000)}
- },600)}
+ seedState();baseRev=0;save();}
+function save(){saveSeq++;setStatus('جاري الحفظ…');clearTimeout(saveTimer);
+ // نسخة محلية فورية (قبل المزامنة) عشان أي تعديل ميضيعش
+ (async()=>{try{const rev=baseRev+1;const b=await envelope(rev,baseRev);localStorage.setItem(KEY,b);setMeta({pending:true,base:baseRev,rev})}catch(e){}})();
+ saveTimer=setTimeout(doSave,600)}
+async function doSave(){
+ if(conflictState){setStatus('⚠ تعارض في النسخ — لم يُرسل للسيرفر');return}
+ if(syncing){saveTimer=setTimeout(doSave,500);return}
+ syncing=true;const seq=saveSeq;
+ try{
+  const rev=baseRev+1,blob=await envelope(rev,baseRev);
+  try{localStorage.setItem(KEY,blob);setMeta({pending:true,base:baseRev,rev})}catch(e){}
+  const rem=await readEnv(await remoteGet());remoteOK=true;
+  if(rem&&rem.rev!==baseRev){conflictState={local:S,remote:rem};showConflict();return}
+  await remotePut(blob);baseRev=rev;remoteOK=true;
+  setMeta({pending:saveSeq!==seq,base:rev,rev:saveSeq!==seq?rev+1:rev});
+  setStatus(saveSeq!==seq?'جاري الحفظ…':'تم الحفظ ✓')}
+ catch(e){setStatus('⚠ غير مرسل للسيرفر — محفوظ على الجهاز، هيحاول تاني');saveTimer=setTimeout(doSave,15000)}
+ finally{syncing=false}}
+async function checkRemote(){
+ if(conflictState||syncing||!cryptoKey)return;
+ try{const rem=await readEnv(await remoteGet());if(!rem||rem.rev===baseRev)return;
+  const m=getMeta();
+  if(m&&m.pending){conflictState={local:S,remote:rem};showConflict();return}
+  if(rem.rev>baseRev&&!(typeof dlg!=='undefined'&&dlg.open)){S=rem.data;baseRev=rem.rev;setMeta({pending:false,base:rem.rev,rev:rem.rev});try{localStorage.setItem(KEY,await envelope(rem.rev,rem.rev-1))}catch(e){}render();setStatus('اتحدّثت من السيرفر ✓')}
+ }catch(e){}}
+function backupText(){return JSON.stringify(S,null,1)}
+function parseBackup(text){const o=JSON.parse(text);
+ if(!o||!Array.isArray(o.parties)||!Array.isArray(o.txns)||!Array.isArray(o.custody)||!Array.isArray(o.projects))throw new Error('bad');
+ o.settings=o.settings||{siteServicePct:0.5,coName:''};return o}
+function downloadText(txt,name){const b=new Blob([txt],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function conflictCounts(d){return `${(d.txns||[]).length} حركة · ${(d.parties||[]).length} طرف · ${(d.custody||[]).length} عهدة`}
+function showConflict(){if(!conflictState)return;setStatus('⚠ تعارض في النسخ');
+ let el=document.getElementById('conflictBox');if(!el){el=document.createElement('div');el.id='conflictBox';el.style.cssText='position:fixed;inset:0;background:#000a;z-index:200;display:flex;align-items:center;justify-content:center;padding:12px';document.body.appendChild(el)}
+ el.innerHTML=`<div style="background:#fff;border-radius:14px;max-width:460px;width:100%;padding:20px;max-height:92vh;overflow:auto"><h2 style="color:#b91c1c;margin-bottom:8px">⚠ في نسختين مختلفتين من البيانات</h2>
+ <p style="font-size:14px;line-height:1.8;margin-bottom:10px">اتسجل تعديل على جهاز أو تبويب تاني بعد ما فتحت البرنامج، أو تعديلاتك لسه ما اترفعتش للسيرفر. البرنامج وقف الحفظ عشان ميمسحش شغل حد.</p>
+ <div style="font-size:13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:10px">على جهازك: <b>${conflictCounts(conflictState.local)}</b><br>على السيرفر: <b>${conflictCounts(conflictState.remote.data)}</b></div>
+ <button class="btn" style="width:100%;margin-bottom:8px" onclick="downloadText(JSON.stringify(conflictState.local,null,1),'mohaseb-my-device-'+today()+'.json')">1) ⬇ احفظ نسخة من بيانات جهازي (الأول)</button>
+ <button class="btn ghost" style="width:100%;margin-bottom:8px" onclick="resolveConflict('server')">2) استخدم نسخة السيرفر (وأسيب تعديلات جهازي)</button>
+ <button class="btn danger" style="width:100%" onclick="resolveConflict('local')">3) استبدل السيرفر بنسخة جهازي (تعديلات التاني هتتمسح)</button></div>`}
+async function resolveConflict(w){
+ if(!conflictState)return;
+ if(!confirm(w==='server'?'تأكيد: هتستخدم نسخة السيرفر وتعديلات جهازي مش هتتحفظ (احفظ نسخة منها الأول).':'تأكيد: نسخة جهازي هتستبدل السيرفر، وأي تعديل اتسجل على جهاز تاني هيتمسح.'))return;
+ const c=conflictState;conflictState=null;
+ if(w==='server'){S=c.remote.data;baseRev=c.remote.rev;setMeta({pending:false,base:baseRev,rev:baseRev});try{localStorage.setItem(KEY,await envelope(baseRev,baseRev-1))}catch(e){}setStatus('تم ✓')}
+ else{S=c.local;baseRev=c.remote.rev;save()}
+ const el=document.getElementById('conflictBox');if(el)el.remove();render()}
+window.addEventListener('online',()=>{const m=getMeta();if(m&&m.pending&&cryptoKey)doSave()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkRemote()});
+window.addEventListener('beforeunload',e=>{const m=getMeta();if(cryptoKey&&m&&m.pending){e.preventDefault();e.returnValue=''}});
+// ==SYNC-END==
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 const fmt=n=>n==null?'-':Number(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -746,8 +810,10 @@ function exportXLSX(){
  sum.push(['مقاولون',con.length-1,con.slice(1).reduce((s,r)=>s+r[6],0)],['موردون',sup.length-1,sup.slice(1).reduce((s,r)=>s+r[7],0)],['سراكي',sar.length-1,sar.slice(1).reduce((s,r)=>s+r[4],0)],['عهد (رصيد)',pc.length-1,pc.slice(1).reduce((s,r)=>s+r[1],0)],[],['ملاحظة: الرصيد = دائن − مدين. الموجب = مستحق للطرف، والسالب = مدفوع بالزيادة.']);
  const blob=xlsxBuild([{name:'ملخص',rows:sum,widths:[30,14,20]},{name:'المقاولون',rows:con,widths:[8,34,16,14,14,16,26]},{name:'الموردون',rows:sup,widths:[8,38,16,16,14,16,12,22,12,26]},{name:'السراكي',rows:sar,widths:[8,32,16,16,18]},{name:'العهد',rows:cus,widths:[12,26,14,14,16,14,30]},{name:'أرصدة العهد',rows:pc,widths:[30,16]},{name:'كشوف الحسابات',rows:st,widths:[8,34,10,12,40,16,20,14,14,16]}]);
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mohaseb-'+today()+'.xlsx';document.body.appendChild(a);a.click();a.remove()}
-function exportJSON(){const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mohaseb-backup-'+today()+'.json';a.click()}
-function importJSON(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{S=JSON.parse(r.result);save();render();alert('تم الاستيراد')}catch(e){alert('ملف غير صالح')}};r.readAsText(f)}
+function exportJSON(){downloadText(backupText(),'mohaseb-backup-'+today()+'.json')}
+function importJSON(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=parseBackup(r.result);
+ if(!confirm('استيراد النسخة هيستبدل كل بيانات البرنامج الحالية ('+conflictCounts(S)+') بالنسخة دي ('+conflictCounts(o)+'). متأكد؟ (يفضل تصدّر نسخة الأول)'))return;
+ S=o;save();render();alert('تم الاستيراد')}catch(e){alert('ملف غير صالح — مفيش حاجة اتغيرت')}el.value=''};r.readAsText(f)}
 // ============ تشغيل ============
 document.getElementById('lock').style.display='flex';
 setTimeout(()=>document.getElementById('lockPass').focus(),100);
@@ -764,7 +830,7 @@ async function unlock(){
   const h0=(location.hash||'').slice(1);if(h0){const[hh,arg]=h0.split(':');if(TABS.some(t=>t[0]===hh)){cur=hh;if(hh==='stmt'&&arg)stmtPid=arg}}
   window.addEventListener('hashchange',render);
   render();
-  if(!remoteOK)setStatus('غير متصل — محفوظ على الجهاز فقط');
+  if(conflictState)showConflict();else{const m=getMeta();if(m&&m.pending){setStatus('جاري إرسال تعديلات الجهاز…');doSave()}else if(!remoteOK)setStatus('غير متصل — محفوظ على الجهاز فقط')}
  }catch(e){
   cryptoKey=null;
   if(e&&e.message==='offline')err.textContent='مفيش اتصال بالسيرفر — اتأكد من النت وجرب تاني';
