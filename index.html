@@ -107,10 +107,11 @@ a{color:var(--pri)}
 #cumSheet .net{margin:18px 0 8px;border:2px solid #0f766e;border-radius:10px;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;background:#f0fdfa}
 #cumSheet .net .l{font-size:18px;font-weight:700;color:#0f766e}#cumSheet .net .v{font-size:34px;font-weight:800;color:#0f766e;direction:ltr}
 #cumSheet .sm{font-size:10.5px;color:#64748b;line-height:1.7}
+#cumSheet .rem{margin-top:12px;border:1px solid #f0c36d;background:#fffbeb;border-radius:6px;padding:8px 12px;font-size:12px}
 #cumSheet .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:46px;font-size:12px;text-align:center}
 #cumSheet .sg div{border-top:1px solid #888;padding-top:6px}
 @page{size:A4;margin:12mm}
-</style>
+.cdr{display:flex!important;align-items:center;gap:8px;grid-template-columns:none!important}.cdr>label{flex:1;min-width:0}.cdp{display:flex;gap:6px;flex:none}.cdp .gp{width:64px!important}.cdp .gd{width:110px!important}</style>
 </head>
 <body>
 <div id="lock" class="lock"><div class="box"><h1>برنامج محاسبة المقاولين والموردين</h1><p>بياناتك مشفرة ومحفوظة على السيرفر وتظهر على أي جهاز.<br>أول مرة تفتح البرنامج؟ اكتب أي كلمة سر تعجبك واحفظها كويس — هتدخل بيها من كل أجهزتك بعد كده.</p><input id="lockPass" type="password" placeholder="كلمة السر" onkeydown="if(event.key==='Enter')unlock()"><button class="btn" style="width:100%" onclick="unlock()">دخول</button><div class="err" id="lockErr"></div></div></div>
@@ -434,7 +435,7 @@ function renderStmt(){
   if(t.kind==='inv'){rows+=invRow(t,isC?4:3,txns);return}
   if(isC){
    const ds=(t.ded||[]).reduce((s,d)=>s+d.a,0);
-   if(t.kind==='cert'){const v=t.vat||0;run+=t.amount+v-ds;rows+=`<tr><td>${t.date}</td><td><b>${t.asInv?'فاتورة':'مستخلص'}</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}${t.cum?`<div class="mut">مستخلص تراكمي: الحالي ${esc(t.cum.curNo||'')} = ${fmt(t.cum.cur)} − السابق ${esc(t.cum.prevNo||'')} = ${fmt(t.cum.prev)} → الفرق ${fmt(t.amount)}</div>`:''}${v?`<div class="mut">ضريبة القيمة المضافة (14%): ${fmt(v)}</div>`:''}${t.cum&&t.cum.vatNote?`<div class="mut">${esc(t.cum.vatNote)}</div>`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint">${t.cum?`<button class="btn sm ghost" onclick="printCum('${t.id}')">🖨 تسوية</button> `:''}<button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   if(t.kind==='cert'){const v=t.vat||0;run+=t.amount+v-ds;rows+=`<tr><td>${t.date}</td><td><b>${t.asInv?'فاتورة':'مستخلص'}</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}${t.cum?`<div class="mut">مستخلص تراكمي: الحالي ${esc(t.cum.curNo||'')} = ${fmt(t.cum.cur)} − السابق ${esc(t.cum.prevNo||'')} = ${fmt(t.cum.prev)} → الفرق ${fmt(t.amount)}</div>`:''}${v?`<div class="mut">ضريبة القيمة المضافة (14%): ${fmt(v)}</div>`:''}${t.cum&&t.cum.remarks?`<div class="mut">ملاحظات: ${esc(t.cum.remarks)}</div>`:''}${t.cum&&t.cum.vatNote?`<div class="mut">${esc(t.cum.vatNote)}</div>`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint">${t.cum?`<button class="btn sm ghost" onclick="printCum('${t.id}')">🖨 تسوية</button> `:''}<button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
    else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }else if(isS){
    if(t.kind==='madin'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>مدين</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
@@ -589,57 +590,59 @@ function saveAdj(pid){const a=parseFloat(f_amt.value);if(!a)return;const c=curRe
 
 // ============ تسوية مستخلص (مستخلص تراكمي: الحالي − السابق) ============
 function addCumCert(pid){const p=party(pid);const pps=partyProjects(p);
- const pd=(k,l,pct)=>`<div class="ded"><label><input type="checkbox" data-gchk="${k}" onchange="cumCalc()"> ${l}</label><input class="gd" data-t="${l}" data-pct="${pct}" data-gfor="${k}" type="number" step="any" placeholder="بدون" disabled oninput="cumNet()"></div>`;
- const sd=(l,opts)=>`<div class="ded"><label>${l}</label><select data-gsel="${l}" onchange="cumCalc()"><option value="">بدون</option>${opts.map(o=>`<option value="${o}">${o}%</option>`).join('')}</select><input class="gd" data-t="${l}" type="number" step="any" placeholder="بدون" disabled></div>`;
- const mn=l=>`<div class="ded"><label>${l}</label><input class="gd" data-t="${l}" type="number" step="any" placeholder="بدون" oninput="cumNet()"></div>`;
- openDlg('تسوية مستخلص — '+esc(p.name),`<div class="mut" style="margin-bottom:6px">المستخلصات تراكمية: التسوية = قيمة المستخلص الحالي − قيمة المستخلص السابق. بعدها الاستقطاعات ثم الضريبة (لو رُفعت فاتورة).</div>
- <div class="frow c3"><div><label>المشروع</label><select id="g_proj">${projOpts(pps[0]||'p1')}</select></div>
- <div><label>التاريخ</label><input id="g_date" type="date" value="${today()}"></div><div></div></div>
- <div class="frow c2"><div><label>رقم المستخلص السابق</label><input id="g_pno" placeholder="مثلا 3"></div><div><label>قيمة المستخلص السابق (تراكمي)</label><input id="g_prev" type="number" step="any" oninput="cumCalc()"></div>
- <div><label>رقم المستخلص الحالي</label><input id="g_cno" placeholder="مثلا 4"></div><div><label>قيمة المستخلص الحالي (تراكمي) *</label><input id="g_cur" type="number" step="any" oninput="cumCalc()"></div></div>
+ const row=(k,l,pct)=>`<div class="ded cdr" data-k="${k}"><label>${pct!=null?`<input type="checkbox" data-gchk="${k}" data-def="${pct}" onchange="cumChk(this)"> `:''}${l}</label><span class="cdp"><input class="gp" type="number" step="any" placeholder="%" oninput="cumPct(this)"><input class="gd" data-t="${l}" type="number" step="any" placeholder="المبلغ" oninput="cumAmt(this)"></span></div>`;
+ openDlg('تسوية مستخلص — '+esc(p.name),`<div class="mut" style="margin-bottom:6px">المستخلصات تراكمية: التسوية = قيمة المستخلص الحالي − قيمة المستخلص السابق. الاستقطاعات تُحسب على الفرق فقط (لا على التراكمي)، وكلها تُعدَّل يدويا (نسبة أو مبلغ).</div>
+ <div class="frow c2"><div><label>المشروع</label><select id="g_proj">${projOpts(pps[0]||'p1')}</select></div><div></div></div>
+ <div class="sec">المستخلص السابق</div>
+ <div class="frow c3"><div><label>رقم</label><input id="g_pno" placeholder="مثلا 3"></div><div><label>تاريخ</label><input id="g_pdate" type="date"></div><div><label>القيمة (تراكمي)</label><input id="g_prev" type="number" step="any" oninput="cumCalc()"></div></div>
+ <div class="sec">المستخلص الحالي</div>
+ <div class="frow c3"><div><label>رقم</label><input id="g_cno" placeholder="مثلا 4"></div><div><label>تاريخ *</label><input id="g_date" type="date" value="${today()}"></div><div><label>القيمة (تراكمي) *</label><input id="g_cur" type="number" step="any" oninput="cumCalc()"></div></div>
  <div class="sec" id="g_diff"></div>
- <div class="sec">الاستقطاعات (على قيمة الفرق)</div>
- ${pd('khasm','ضريبة خصم وتحصيل (1%)',1)}${pd('site','خدمة موقع ('+S.settings.siteServicePct+'%)',S.settings.siteServicePct)}${sd('ضمان أعمال',[5,10])}${sd('دفعة مقدمة',[7,10])}${mn('تأمينات')}${mn('دمغات')}${mn('غرامات تأخير')}${mn('أخرى')}
+ <div><label>بيان (المستخلص عن ماذا)</label><input id="g_stmt" placeholder="مثلا أعمال الحفر والخرسانة"></div>
+ <div><label>ملاحظات (أخطاء أو مشاكل في الكميات / المعادلات)</label><textarea id="g_rem" rows="2" style="width:100%"></textarea></div>
+ <div class="sec">الاستقطاعات (على قيمة الفرق فقط)</div>
+ ${row('khasm','ضريبة خصم وتحصيل',1)}${row('site','خدمة موقع',S.settings.siteServicePct)}${row('w','ضمان أعمال')}${row('adv','دفعة مقدمة')}${row('ins','تأمينات')}${row('stp','دمغات')}${row('pen','غرامات تأخير')}${row('oth','أخرى')}
  <div class="sec">ضريبة القيمة المضافة</div>
  <div class="frow c3"><div><label>هل المقاول رفع فاتورة؟</label><select id="g_inv" onchange="cumCalc()"><option value="0">لا (لا تُحسب ضريبة)</option><option value="1">نعم</option></select></div>
  <div><label>نسبة الضريبة %</label><input id="g_rate" type="number" step="any" value="14" oninput="cumCalc()"></div>
  <div><label>من يتحمل الضريبة؟</label><select id="g_who" onchange="cumCalc()"><option value="co">الشركة بالكامل</option><option value="half">مناصفة (المقاول النصف)</option><option value="custom">المقاول يتحمل نسبة % من قيمة الأعمال</option><option value="ct">المقاول بالكامل</option></select></div></div>
  <div class="ded" id="g_custwrap" style="display:none"><label>نسبة تحمل المقاول % (من قيمة الفرق)</label><input id="g_cust" type="number" step="any" value="7.5" oninput="cumCalc()"></div>
  <div class="sec" id="certNetLine" style="margin-top:8px"></div>
- <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveCumCert('${pid}')">حفظ التسوية كمستخلص</button></div>`)}
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveCumCert('${pid}')">حفظ التسوية كمستخلص</button></div>`);cumCalc()}
+function cumDiff(){return(parseFloat(g_cur.value)||0)-(parseFloat(g_prev.value)||0)}
+function cumChk(cb){const r=cb.closest('.cdr'),pe=r.querySelector('.gp');pe.value=cb.checked?cb.dataset.def:'';cumPct(pe)}
+function cumPct(pe){const r=pe.closest('.cdr'),a=r.querySelector('.gd'),x=parseFloat(pe.value);r.dataset.mode=x>0?'pct':'';if(x>0)a.value=(cumDiff()*x/100).toFixed(2);else if(!pe.value)a.value='';cumNet()}
+function cumAmt(a){const r=a.closest('.cdr');r.dataset.mode='amt';r.querySelector('.gp').value='';const cb=r.querySelector('[data-gchk]');if(cb)cb.checked=false;cumNet()}
 function cumVals(){const prev=parseFloat(g_prev.value)||0,cur=parseFloat(g_cur.value)||0,d=cur-prev;
  let v=0,note='';if(g_inv.value==='1'){const rate=parseFloat(g_rate.value)||0,full=d*rate/100;let bear=0;
   if(g_who.value==='half')bear=full/2;else if(g_who.value==='ct')bear=full;else if(g_who.value==='custom')bear=Math.min(full,d*(parseFloat(g_cust.value)||0)/100);
   v=Math.round((full-bear)*100)/100;note=`ضريبة ${rate}% = ${fmt(Math.round(full*100)/100)} — يتحمل المقاول ${fmt(Math.round(bear*100)/100)} وتتحمل الشركة ${fmt(v)}`}
  else note='لم تُرفع فاتورة: لا تُحسب ضريبة';
- let ded=0;const list=[];document.querySelectorAll('.gd').forEach(el=>{const x=parseFloat(el.value)||0;if(x>0){ded+=x;list.push({t:el.dataset.t.replace(/ \(.*\)$/,''),a:x})}});
+ let ded=0;const list=[];document.querySelectorAll('.gd').forEach(el=>{const x=parseFloat(el.value)||0;if(x>0){ded+=x;const pc=parseFloat(el.closest('.cdr').querySelector('.gp').value)||0;list.push(pc?{t:el.dataset.t,a:x,pct:pc}:{t:el.dataset.t,a:x})}});
  return{prev,cur,d,v,note,ded,list}}
-function cumCalc(){const d=(parseFloat(g_cur.value)||0)-(parseFloat(g_prev.value)||0);
- g_custwrap.style.display=g_who.value==='custom'?'flex':'none';
- const on=k=>{const c=document.querySelector('[data-gchk="'+k+'"]');return c&&c.checked};
- document.querySelectorAll('.gd[data-pct]').forEach(el=>{const o=on(el.dataset.gfor);el.disabled=!o;el.value=o?(d*parseFloat(el.dataset.pct)/100).toFixed(2):''});
- document.querySelectorAll('[data-gsel]').forEach(sel=>{const el=document.querySelector('.gd[data-t="'+sel.dataset.gsel+'"]');if(el)el.value=sel.value?(d*parseFloat(sel.value)/100).toFixed(2):''});
- cumNet()}
+function cumCalc(){g_custwrap.style.display=g_who.value==='custom'?'flex':'none';
+ document.querySelectorAll('.cdr[data-mode="pct"]').forEach(r=>{const x=parseFloat(r.querySelector('.gp').value)||0;r.querySelector('.gd').value=(cumDiff()*x/100).toFixed(2)});cumNet()}
 function cumNet(){const c=cumVals();g_diff.innerHTML='الفرق (تسوية المستخلص): <b>'+fmt(c.cur)+' − '+fmt(c.prev)+' = '+fmt(c.d)+'</b>';
  certNetLine.innerHTML='الصافي المستحق للمقاول: <b>'+fmt(c.d+c.v-c.ded)+'</b> = فرق '+fmt(c.d)+' + ضريبة تتحملها الشركة '+fmt(c.v)+' − استقطاعات '+fmt(c.ded)+'<div class="mut" style="font-size:11px;font-weight:400">'+c.note+'</div>'}
 function saveCumCert(pid){const c=cumVals();if(!(c.d>0)){alert('المستخلص الحالي لازم يكون أكبر من السابق');return}
- const cno=g_cno.value.trim(),pno=g_pno.value.trim();
- S.txns.push({id:uid(),partyId:pid,proj:g_proj.value,kind:'cert',amount:Math.round(c.d*100)/100,vat:c.v,date:g_date.value,note:'تسوية مستخلص'+(cno?' رقم '+cno:'')+(pno?' (بعد مستخلص '+pno+')':''),ded:c.list,cum:{prev:c.prev,cur:c.cur,prevNo:pno,curNo:cno,vatNote:c.note}});save();dlg.close();render()}
-
+ const cno=g_cno.value.trim(),pno=g_pno.value.trim(),st=g_stmt.value.trim();
+ S.txns.push({id:uid(),partyId:pid,proj:g_proj.value,kind:'cert',amount:Math.round(c.d*100)/100,vat:c.v,date:g_date.value,note:(st||'تسوية مستخلص'+(cno?' رقم '+cno:''))+(pno?' (بعد مستخلص '+pno+')':''),ded:c.list,cum:{prev:c.prev,cur:c.cur,prevNo:pno,curNo:cno,prevDate:g_pdate.value,curDate:g_date.value,stmt:st,remarks:g_rem.value.trim(),vatNote:c.note}});save();dlg.close();render()}
 function printCum(id,noPrint){const t=S.txns.find(x=>x.id===id);if(!t||!t.cum)return;const p=party(t.partyId);
  const ds=(t.ded||[]).reduce((a,d)=>a+d.a,0),v=t.vat||0,net=t.amount+v-ds,c=t.cum;
  let el=document.getElementById('cumSheet');if(!el){el=document.createElement('div');el.id='cumSheet';document.body.appendChild(el)}
  el.innerHTML=`<div class="ch"><div><div class="co">${esc(S.settings.coName||'محاسبة المقاولين والموردين')}</div><div class="ti">تسوية مستخلص</div></div><div class="ti">بتاريخ ${esc(t.date)}</div></div>
  <div class="ci"><div>المقاول<b>${esc(p.name)}</b></div><div>الكود<b>${esc(p.code||'')}</b></div><div>المشروع<b>${esc(projName(t.proj))}</b></div>
- <div>القسم<b>${esc(p.sec||'-')}</b></div><div>المستخلص السابق<b>${esc(c.prevNo||'-')}</b></div><div>المستخلص الحالي<b>${esc(c.curNo||'-')}</b></div></div>
+ <div>القسم<b>${esc(p.sec||'-')}</b></div><div>المستخلص السابق<b>${esc(c.prevNo||'-')}${c.prevDate?' · '+esc(c.prevDate):''}</b></div><div>المستخلص الحالي<b>${esc(c.curNo||'-')}${c.curDate?' · '+esc(c.curDate):''}</b></div></div>
+ ${c.stmt?`<div class="ci" style="grid-template-columns:1fr"><div>البيان<b>${esc(c.stmt)}</b></div></div>`:''}
  <table><tr><th>البند</th><th style="width:150px">القيمة</th></tr>
  <tr><td>قيمة المستخلص الحالي (تراكمي)</td><td class="n">${fmt(c.cur)}</td></tr>
  <tr><td>يخصم: قيمة المستخلص السابق (تراكمي)</td><td class="n">${fmt(c.prev)}</td></tr>
  <tr><td><b>قيمة التسوية (الفرق)</b></td><td class="n"><b>${fmt(t.amount)}</b></td></tr>
- ${(t.ded||[]).map(d=>`<tr><td>يخصم: ${esc(d.t)}</td><td class="n"><bdi dir="ltr">-${fmt(d.a)}</bdi></td></tr>`).join('')}
+ ${(t.ded||[]).map(d=>`<tr><td>يخصم: ${esc(d.t)}${d.pct?` (${d.pct}% من الفرق)`:''}</td><td class="n"><bdi dir="ltr">-${fmt(d.a)}</bdi></td></tr>`).join('')}
  <tr><td>${v?'يضاف: ضريبة القيمة المضافة (حصة الشركة)':'ضريبة القيمة المضافة'}</td><td class="n">${v?'<bdi dir="ltr">+'+fmt(v)+'</bdi>':'لا تُحسب'}</td></tr></table>
  <div class="net"><div class="l">صافي المستحق للمقاول</div><div class="v">${fmt(net)}</div></div>
- <div class="sm">${fmt(t.amount)} (الفرق) ${v?'+ '+fmt(v)+' (ضريبة)':''} − ${fmt(ds)} (استقطاعات) = ${fmt(net)}${c.vatNote?'<br>'+esc(c.vatNote):''}${t.note?'<br>'+esc(t.note):''}</div>
+ <div class="sm">${fmt(t.amount)} (الفرق) ${v?'+ '+fmt(v)+' (ضريبة)':''} − ${fmt(ds)} (استقطاعات) = ${fmt(net)}. الاستقطاعات محسوبة على الفرق فقط.${c.vatNote?'<br>'+esc(c.vatNote):''}</div>
+ ${c.remarks?`<div class="rem"><b>ملاحظات:</b> ${esc(c.remarks).replace(/\n/g,'<br>')}</div>`:''}
  <div class="sg"><div>المحاسب</div><div>المدير المالي</div><div>المقاول</div></div>`;
  document.body.classList.add('pcum');if(noPrint)return;
  window.addEventListener('afterprint',()=>document.body.classList.remove('pcum'),{once:true});window.print()}
