@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate"><meta http-equiv="Pragma" content="no-cache">
 <title>محاسبة المقاولين والموردين</title>
 <style>
 :root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--pri:#0f766e;--pri2:#115e59;--red:#b91c1c;--grn:#15803d;--amb:#b45309}
@@ -97,7 +98,7 @@ a{color:var(--pri)}
 </head>
 <body>
 <div id="lock" class="lock"><div class="box"><h1>برنامج محاسبة المقاولين والموردين</h1><p>بياناتك مشفرة ومحفوظة على السيرفر وتظهر على أي جهاز.<br>أول مرة تفتح البرنامج؟ اكتب أي كلمة سر تعجبك واحفظها كويس — هتدخل بيها من كل أجهزتك بعد كده.</p><input id="lockPass" type="password" placeholder="كلمة السر" onkeydown="if(event.key==='Enter')unlock()"><button class="btn" style="width:100%" onclick="unlock()">دخول</button><div class="err" id="lockErr"></div></div></div>
-<header><h1>برنامج محاسبة المقاولين والموردين</h1><p>مستخلصات · دفعات · استقطاعات · أوامر توريد · عهد<span id="saveStatus"></span></p></header>
+<header><h1>برنامج محاسبة المقاولين والموردين</h1><p>مستخلصات · دفعات · استقطاعات · أوامر توريد · عهد<span id="saveStatus"></span> <a href="#" onclick="location.replace(location.pathname+'?v='+Date.now());return false" style="color:#fff;margin-inline-start:10px;font-size:12px;text-decoration:underline">🔄 تحديث (إصدار 30-11)</a></p></header>
 <nav id="nav"></nav>
 <main id="main"></main>
 <dialog id="dlg"><div class="dhead"><b id="dlgTitle"></b><button onclick="dlg.close()">✕</button></div><div class="dbody" id="dlgBody"></div></dialog>
