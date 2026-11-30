@@ -669,7 +669,7 @@ function dedRows(t,sum){const ds=t.ded||[],lab=d=>`<tr><td>يخصم: ${esc(d.t)}
  if(!sum)return ds.map(lab).join('');
  const fixed=[['ضريبة خصم وتحصيل'],['خدمة موقع'],['ضمان أعمال'],['استرداد دفعة مقدمة','دفعة مقدمة'],['تأمين ابتدائي'],['تأمين نهائي'],['دمغات'],['غرامات وتأخيرات','غرامات تأخير'],['أخرى']];
  const used=new Set();let out='';
- fixed.forEach(al=>{const d=ds.find(x=>al.includes(x.t));if(d){used.add(d);out+=lab(Object.assign({},d,{t:al[0]}))}else out+=`<tr class="emp"><td>يخصم: ${esc(al[0])}</td><td class="n">-</td></tr>`});
+ fixed.forEach(al=>{const d=ds.find(x=>al.includes(x.t));if(d){used.add(d);out+=lab(Object.assign({},d,{t:al[0]}))}});
  ds.filter(d=>!used.has(d)).forEach(d=>out+=lab(d));return out}
 function delTxn(id){if(!confirm('حذف هذه الحركة؟'))return;S.txns=S.txns.filter(t=>t.id!==id);save();render()}
 
