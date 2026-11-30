@@ -677,7 +677,8 @@ function delTxn(id){if(!confirm('حذف هذه الحركة؟'))return;S.txns=S.
 const BYL={'':'لم يُحدد من رفعها',self:'رفعها الطرف نفسه',other:'رفعتها جهة أخرى'};
 function invRow(t,span,list){const tg=t.orderId&&(list||S.txns).find(x=>x.id===t.orderId);
  const df=tg?t.amount-tg.amount:0;
- const lk=tg?`<div class="mut">مرتبطة بـ ${tg.kind==='cert'?'مستخلص':'أمر توريد'} ${fmt(tg.amount)} (${Math.abs(df)<0.005?'نفس القيمة':df>0?'أعلى بمقدار '+fmt(df):'أقل بمقدار '+fmt(-df)})</div>`:'';
+ const noPo=!tg&&party(t.partyId)&&party(t.partyId).type==='supplier';
+ const lk=tg?`<div class="mut">مرتبطة بـ ${tg.kind==='cert'?'مستخلص':'أمر توريد'} ${fmt(tg.amount)} (${Math.abs(df)<0.005?'نفس القيمة':df>0?'أعلى بمقدار '+fmt(df):'أقل بمقدار '+fmt(-df)})</div>`:noPo?`<div style="color:#b45309">⚠ بدون أمر توريد — مش داخلة في رصيد المورد</div>`:'';
  return `<tr style="background:#f0f9ff"><td>${t.date}</td><td><b>فاتورة</b>${t.note?` — ${esc(t.note)}`:''} <span class="mut">· ${BYL[t.by||'']}</span>${lk}</td><td>${esc(projName(t.proj))}</td><td class="num" colspan="${span}">${fmt(t.amount)} <span class="mut">(معلومة، لا تدخل في الرصيد)</span></td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
 function addInv(pid,link){const p=party(pid);const isC=p.type==='contractor';const k=isC?'cert':'order';
  const opts=S.txns.filter(t=>t.partyId===pid&&t.kind===k).sort((a,b)=>a.date<b.date?-1:1);const lt=link&&S.txns.find(x=>x.id===link);
@@ -686,11 +687,14 @@ function addInv(pid,link){const p=party(pid);const isC=p.type==='contractor';con
   <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
   <div><label>قيمة الفاتورة *</label><input id="f_amt" type="number" step="any"></div></div>
  <div class="frow c2"><div><label>رقم الفاتورة / بيان</label><input id="f_note"></div>
- <div><label>مرتبطة بـ ${isC?'مستخلص':'أمر توريد'} (اختياري)</label><select id="f_link"><option value="">بدون ربط</option>${opts.map(o=>`<option value="${o.id}" ${link===o.id?'selected':''}>${o.date} — ${fmt(o.amount)}${o.note?' — '+esc(o.note):''}</option>`).join('')}</select></div></div>
+ <div><label>مرتبطة بـ ${isC?'مستخلص':'أمر توريد'} (اختياري)</label><select id="f_link" onchange="fWarn(this)"><option value="">بدون ربط</option>${opts.map(o=>`<option value="${o.id}" ${link===o.id?'selected':''}>${o.date} — ${fmt(o.amount)}${o.note?' — '+esc(o.note):''}</option>`).join('')}</select></div></div>
+ ${isC?'':'<div id="f_warn" style="margin-top:6px;color:#b45309;font-size:13px">⚠ الفاتورة مش مرتبطة بأمر توريد — مش هتدخل في رصيد المورد. الأفضل تختار أمر التوريد من القائمة.</div>'}
  <div><label>مين رفع الفاتورة</label><select id="f_by"><option value="" ${!p.invBy?'selected':''}>غير محدد</option><option value="self" ${p.invBy==='self'?'selected':''}>${isC?'المقاول':'المورد'} نفسه</option><option value="other" ${p.invBy==='other'?'selected':''}>جهة أخرى</option></select></div>
  <p class="mut" style="margin-top:6px">الفاتورة سجل مستقل وممكن تكون أعلى أو أقل من ${isC?'المستخلص':'أمر التوريد'}. مش بتغير الرصيد.</p>
  <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveInvoice('${pid}')">حفظ الفاتورة</button></div>`)}
+function fWarn(el){const w=document.getElementById('f_warn');if(w)w.style.display=el.value?'none':'block'}
 function saveInvoice(pid){const a=parseFloat(f_amt.value);if(!a)return;
+ if(party(pid).type==='supplier'&&!f_link.value&&!confirm('الفاتورة مش مرتبطة بأمر توريد، ومش هتدخل في رصيد المورد. تحفظ كده برضه؟'))return;
  S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'inv',amount:a,date:f_date.value,note:f_note.value.trim(),orderId:f_link.value||undefined,by:f_by.value});save();dlg.close();render()}
 // ترحيل مرة واحدة: كل أمر توريد عليه فاتورة قديمة (رقم واحد) يتحول لسجل فاتورة مرتبط. آمن للتكرار.
 function migrateInvoices(){let n=0;S.txns.slice().forEach(t=>{if(t.kind==='order'&&t.inv>0&&!t.invMig){S.txns.push({id:uid(),partyId:t.partyId,proj:t.proj,kind:'inv',amount:t.inv,date:t.date,note:'فاتورة مرحّلة من أمر التوريد',orderId:t.id,by:'',mig:true});t.invMig=true;n++}});if(n)save();return n}
