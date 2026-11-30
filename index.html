@@ -604,10 +604,10 @@ function addCumCert(pid){const p=party(pid);const pps=partyProjects(p);
  <div class="sec">الاستقطاعات (على الإجمالي)</div>
  ${row('khasm','ضريبة خصم وتحصيل',1)}${row('site','خدمة موقع',S.settings.siteServicePct)}${row('w','ضمان أعمال')}${row('adv','دفعة مقدمة')}${row('ins','تأمينات')}${row('stp','دمغات')}${row('pen','غرامات تأخير')}${row('oth','أخرى')}
  <div class="sec">ضريبة القيمة المضافة</div>
- <div class="frow c3"><div><label>هل المقاول رفع فاتورة؟</label><select id="g_inv" onchange="cumCalc()"><option value="0">لا (لا تُحسب ضريبة)</option><option value="1">نعم</option></select></div>
- <div><label>نسبة الضريبة %</label><input id="g_rate" type="number" step="any" value="14" oninput="cumCalc()"></div>
- <div><label>من يتحمل الضريبة؟</label><select id="g_who" onchange="cumCalc()"><option value="co">الشركة بالكامل</option><option value="half">مناصفة (المقاول النصف)</option><option value="custom">المقاول يتحمل نسبة % من قيمة الأعمال</option><option value="ct">المقاول بالكامل</option></select></div></div>
- <div class="ded" id="g_custwrap" style="display:none"><label>نسبة تحمل المقاول % (من الإجمالي)</label><input id="g_cust" type="number" step="any" value="7.5" oninput="cumCalc()"></div>
+ <div class="frow c3"><div><label>حالة الضريبة</label><select id="g_inv" onchange="cumCalc()"><option value="0">غير مسجل / لا ضريبة (صفر)</option><option value="1">المقاول رفع فاتورة</option><option value="2">الشركة أحضرت فاتورة من مقاول آخر</option></select></div>
+ <div><label>نسبة الضريبة % (من الإجمالي)</label><input id="g_rate" type="number" step="any" value="14" oninput="cumCalc()"></div>
+ <div><label>من يتحمل الضريبة؟</label><select id="g_who" onchange="cumCalc()"><option value="co">الشركة بالكامل</option><option value="half">مناصفة (المقاول النصف)</option><option value="custom">المقاول يتحمل نسبة % أكتبها</option><option value="ct">المقاول بالكامل</option></select></div></div>
+ <div class="ded" id="g_custwrap" style="display:none"><label>نسبة تحمل المقاول % (من الإجمالي، تُحسب فورا)</label><input id="g_cust" type="number" step="any" value="7.5" oninput="cumCalc()"></div>
  <div class="sec" id="certNetLine" style="margin-top:8px"></div>
  <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveCumCert('${pid}')">حفظ التسوية كمستخلص</button></div>`);cumCalc()}
 function cumDiff(){return(parseFloat(g_cur.value)||0)+(parseFloat(g_prev.value)||0)}
@@ -615,19 +615,23 @@ function cumChk(cb){const r=cb.closest('.cdr'),pe=r.querySelector('.gp');pe.valu
 function cumPct(pe){const r=pe.closest('.cdr'),a=r.querySelector('.gd'),x=parseFloat(pe.value);r.dataset.mode=x>0?'pct':'';if(x>0)a.value=(cumDiff()*x/100).toFixed(2);else if(!pe.value)a.value='';cumNet()}
 function cumAmt(a){const r=a.closest('.cdr');r.dataset.mode='amt';r.querySelector('.gp').value='';const cb=r.querySelector('[data-gchk]');if(cb)cb.checked=false;cumNet()}
 function cumVals(){const prev=parseFloat(g_prev.value)||0,cur=parseFloat(g_cur.value)||0,d=prev+cur;
- let v=0,note='';if(g_inv.value==='1'){const rate=parseFloat(g_rate.value)||0,full=d*rate/100;let bear=0;
+ let v=0,note='',vatFull=0,vatBear=0,vcase=g_inv.value;
+ if(vcase!=='0'){const rate=parseFloat(g_rate.value)||0,full=Math.round(d*rate/100*100)/100;let bear=0;
   if(g_who.value==='half')bear=full/2;else if(g_who.value==='ct')bear=full;else if(g_who.value==='custom')bear=Math.min(full,d*(parseFloat(g_cust.value)||0)/100);
-  v=Math.round((full-bear)*100)/100;note=`ضريبة ${rate}% = ${fmt(Math.round(full*100)/100)} — يتحمل المقاول ${fmt(Math.round(bear*100)/100)} وتتحمل الشركة ${fmt(v)}`}
- else note='لم تُرفع فاتورة: لا تُحسب ضريبة';
+  bear=Math.round(bear*100)/100;vatFull=full;vatBear=bear;
+  if(vcase==='1'){v=Math.round((full-bear)*100)/100;note=`المقاول رفع فاتورة: ضريبة ${rate}% = ${fmt(full)} — يتحمل المقاول ${fmt(bear)} (تُخصم) وتتحمل الشركة ${fmt(v)} (تُضاف)`}
+  else{v=0;note=`فاتورة من مقاول آخر: لا يُضاف شيء — يُخصم ما يتحمله المقاول ${fmt(bear)}`}}
+ else note='غير مسجل في الضريبة: لا تُضاف ولا تُخصم';
  let ded=0;const list=[];document.querySelectorAll('.gd').forEach(el=>{const x=parseFloat(el.value)||0;if(x>0){ded+=x;const pc=parseFloat(el.closest('.cdr').querySelector('.gp').value)||0;list.push(pc?{t:el.dataset.t,a:x,pct:pc}:{t:el.dataset.t,a:x})}});
- return{prev,cur,d,v,note,ded,list}}
+ if(vcase==='2'&&vatBear>0){ded+=vatBear;list.push({t:'ضريبة يتحملها المقاول',a:vatBear})}
+ return{prev,cur,d,v,note,ded,list,vatFull,vatBear,vcase}}
 function cumCalc(){g_custwrap.style.display=g_who.value==='custom'?'flex':'none';
  document.querySelectorAll('.cdr[data-mode="pct"]').forEach(r=>{const x=parseFloat(r.querySelector('.gp').value)||0;r.querySelector('.gd').value=(cumDiff()*x/100).toFixed(2)});cumNet()}
 function cumNet(){const c=cumVals();g_diff.innerHTML='الإجمالي: <b>'+fmt(c.prev)+' + '+fmt(c.cur)+' = '+fmt(c.d)+'</b>';
  certNetLine.innerHTML='الصافي المستحق للمقاول: <b>'+fmt(c.d+c.v-c.ded)+'</b> = إجمالي '+fmt(c.d)+' + ضريبة تتحملها الشركة '+fmt(c.v)+' − استقطاعات '+fmt(c.ded)+'<div class="mut" style="font-size:11px;font-weight:400">'+c.note+'</div>'}
 function saveCumCert(pid){const c=cumVals();if(!(c.cur>0)){alert('اكتب قيمة المستخلص الحالي');return}
  const cno=g_cno.value.trim(),pno=g_pno.value.trim(),st=g_stmt.value.trim();
- S.txns.push({id:uid(),partyId:pid,proj:g_proj.value,kind:'cert',amount:Math.round(c.cur*100)/100,vat:c.v,date:g_date.value,note:(st||'تسوية مستخلص'+(cno?' رقم '+cno:''))+(pno?' (بعد مستخلص '+pno+')':''),ded:c.list,cum:{mode:'sum',total:c.d,prevStmt:g_pstmt.value.trim(),prev:c.prev,cur:c.cur,prevNo:pno,curNo:cno,prevDate:g_pdate.value,curDate:g_date.value,stmt:st,remarks:g_rem.value.trim(),vatNote:c.note}});save();dlg.close();render()}
+ S.txns.push({id:uid(),partyId:pid,proj:g_proj.value,kind:'cert',amount:Math.round(c.cur*100)/100,vat:c.v,date:g_date.value,note:(st||'تسوية مستخلص'+(cno?' رقم '+cno:''))+(pno?' (بعد مستخلص '+pno+')':''),ded:c.list,cum:{mode:'sum',vcase:c.vcase,vatFull:c.vatFull,vatBear:c.vatBear,total:c.d,prevStmt:g_pstmt.value.trim(),prev:c.prev,cur:c.cur,prevNo:pno,curNo:cno,prevDate:g_pdate.value,curDate:g_date.value,stmt:st,remarks:g_rem.value.trim(),vatNote:c.note}});save();dlg.close();render()}
 function printCum(id,noPrint){const t=S.txns.find(x=>x.id===id);if(!t||!t.cum)return;const p=party(t.partyId);
  const ds=(t.ded||[]).reduce((a,d)=>a+d.a,0),v=t.vat||0,c=t.cum,sum=c.mode==='sum',base=sum?c.total:t.amount,net=base+v-ds;
  let el=document.getElementById('cumSheet');if(!el){el=document.createElement('div');el.id='cumSheet';document.body.appendChild(el)}
@@ -642,7 +646,7 @@ function printCum(id,noPrint){const t=S.txns.find(x=>x.id===id);if(!t||!t.cum)re
  <tr><td>يخصم: قيمة المستخلص السابق (تراكمي)</td><td class="n">${fmt(c.prev)}</td></tr>
  <tr><td><b>قيمة التسوية (الفرق)</b></td><td class="n"><b>${fmt(t.amount)}</b></td></tr>`}
  ${(t.ded||[]).map(d=>`<tr><td>يخصم: ${esc(d.t)}${d.pct?` (${d.pct}% من ${sum?'الإجمالي':'الفرق'})`:''}</td><td class="n"><bdi dir="ltr">-${fmt(d.a)}</bdi></td></tr>`).join('')}
- <tr><td>${v?'يضاف: ضريبة القيمة المضافة (حصة الشركة)':'ضريبة القيمة المضافة'}</td><td class="n">${v?'<bdi dir="ltr">+'+fmt(v)+'</bdi>':'لا تُحسب'}</td></tr></table>
+ ${c.vcase==='1'?`<tr><td>يضاف: ضريبة القيمة المضافة كاملة</td><td class="n"><bdi dir="ltr">+${fmt(c.vatFull)}</bdi></td></tr><tr><td>يخصم: حصة المقاول من الضريبة</td><td class="n"><bdi dir="ltr">-${fmt(c.vatBear)}</bdi></td></tr>`:c.vcase==='2'?`<tr><td>ضريبة القيمة المضافة (الفاتورة من مقاول آخر)</td><td class="n">لا يُضاف شيء</td></tr>`:`<tr><td>ضريبة القيمة المضافة</td><td class="n">${v?'<bdi dir="ltr">+'+fmt(v)+'</bdi>':'لا تُحسب'}</td></tr>`}</table>
  <div class="net"><div class="l">صافي المستحق للمقاول</div><div class="v">${fmt(net)}</div></div>
  <div class="sm">${fmt(base)} (${sum?'الإجمالي':'الفرق'}) ${v?'+ '+fmt(v)+' (ضريبة)':''} − ${fmt(ds)} (استقطاعات) = ${fmt(net)}. الاستقطاعات والضريبة محسوبة على ${sum?'الإجمالي':'الفرق فقط'}.${c.vatNote?'<br>'+esc(c.vatNote):''}</div>
  ${c.remarks?`<div class="rem"><b>ملاحظات:</b> ${esc(c.remarks).replace(/\n/g,'<br>')}</div>`:''}
