@@ -213,12 +213,13 @@ const party=id=>S.parties.find(p=>p.id===id);
 const proj=id=>S.projects.find(p=>p.id===id);
 const projName=id=>{const p=proj(id);return p?p.name:id};
 function pTxns(pid,projId){return S.txns.filter(t=>t.partyId===pid&&(!projId||t.proj===projId))}
-function cTotals(list){let certs=0,deds=0,pays=0,vat=0;
- list.forEach(t=>{if(t.kind==='cert'){certs+=t.amount;vat+=(t.vat||0);(t.ded||[]).forEach(d=>deds+=d.a)}else if(t.kind==='pay')pays+=t.amount});
- return{certs,vat,deds,pays,net:certs+vat-deds,bal:certs+vat-deds-pays}}
-function sTotals(list){let ord=0,inv=0,pays=0,adj=0;
- list.forEach(t=>{if(t.kind==='order'){ord+=t.amount;inv+=(t.inv||0)}else if(t.kind==='pay')pays+=t.amount;else if(t.kind==='adj')adj+=t.amount});
- return{ord,inv,notInv:ord-inv,pays,adj,bal:ord-pays+adj}}
+function oInv(t,list){list=list||S.txns;let x=t.invMig?0:(t.inv||0);list.forEach(r=>{if(r.kind==='inv'&&r.orderId===t.id)x+=r.amount});return x}
+function cTotals(list){let certs=0,deds=0,pays=0,vat=0,inv=0;
+ list.forEach(t=>{if(t.kind==='cert'){certs+=t.amount;vat+=(t.vat||0);(t.ded||[]).forEach(d=>deds+=d.a)}else if(t.kind==='pay')pays+=t.amount;else if(t.kind==='inv')inv+=t.amount});
+ return{certs,vat,deds,pays,inv,net:certs+vat-deds,bal:certs+vat-deds-pays}}
+function sTotals(list){let ord=0,inv=0,pays=0,adj=0,notInv=0;const oid=new Set(list.filter(t=>t.kind==='order').map(t=>t.id));
+ list.forEach(t=>{if(t.kind==='order'){const o=oInv(t,list);ord+=t.amount;inv+=o;notInv+=Math.max(0,t.amount-o)}else if(t.kind==='inv'){if(!t.orderId||!oid.has(t.orderId))inv+=t.amount}else if(t.kind==='pay')pays+=t.amount;else if(t.kind==='adj')adj+=t.amount});
+ return{ord,inv,notInv,pays,adj,bal:ord-pays+adj}}
 function sarTotals(list){let madin=0,pays=0;
  list.forEach(t=>{if(t.kind==='madin')madin+=t.amount;else if(t.kind==='pay')pays+=t.amount});
  return{madin,pays,bal:madin-pays}}
@@ -414,6 +415,7 @@ function renderStmt(){
  const T=isC?cTotals(txns):isS?sarTotals(txns):sTotals(txns);
  let run=0,rows='';
  txns.forEach(t=>{
+  if(t.kind==='inv'){rows+=invRow(t,isC?4:3,txns);return}
   if(isC){
    const ds=(t.ded||[]).reduce((s,d)=>s+d.a,0);
    if(t.kind==='cert'){const v=t.vat||0;run+=t.amount+v-ds;rows+=`<tr><td>${t.date}</td><td><b>${t.asInv?'فاتورة':'مستخلص'}</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}${v?`<div class="mut">ضريبة القيمة المضافة (14%): ${fmt(v)}</div>`:''}${(t.ded||[]).length?`<div class="mut">استقطاعات: ${t.ded.map(d=>`${esc(d.t)} ${fmt(d.a)}`).join(' + ')}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(ds)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
@@ -422,8 +424,8 @@ function renderStmt(){
    if(t.kind==='madin'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>مدين</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
    else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة سراكي${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }else{
-   if(t.kind==='order'){run+=t.amount;const st=(t.inv||0)>=t.amount?['ok','مرفوعة كلياً']:(t.inv||0)>0?['part','مرفوعة جزئياً']:['no','لم ترفع'];
-    rows+=`<tr><td>${t.date}</td><td><b>أمر توريد</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)} <span class="chip ${st[0]}">${st[1]}</span>${(t.inv||0)>0?`<div class="mut">فواتير مرفوعة: ${fmt(t.inv)} — متبقٍ: ${fmt(t.amount-(t.inv||0))}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm ghost" onclick="editOrder('${t.id}')">فاتورة</button> <button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+   if(t.kind==='order'){run+=t.amount;const oi=oInv(t);const st=oi>=t.amount-0.005?['ok','مرفوعة كلياً']:oi>0?['part','مرفوعة جزئياً']:['no','لم ترفع'];
+    rows+=`<tr><td>${t.date}</td><td><b>أمر توريد</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)} <span class="chip ${st[0]}">${st[1]}</span>${oi>0?`<div class="mut">فواتير مرفوعة: ${fmt(oi)} — ${oi>t.amount+0.005?'زيادة عن الأمر: '+fmt(oi-t.amount):'متبقٍ: '+fmt(t.amount-oi)}</div>`:''}</td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm ghost" onclick="addInv('${t.partyId}','${t.id}')">+ فاتورة</button> <button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
    else if(t.kind==='adj'){run+=t.amount;rows+=`<tr><td>${t.date}</td><td><b>تسوية</b>${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>-</td><td class="num">${fmt(t.amount)}</td><td class="num">-</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
    else{run-=t.amount;rows+=`<tr><td>${t.date}</td><td>دفعة${t.note?` — ${esc(t.note)}`:''}${curTag(t)}</td><td>${esc(projName(t.proj))}</td><td class="num">-</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(run)}</td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
   }});
@@ -435,6 +437,7 @@ function renderStmt(){
   <span class="sp"></span>
   ${isC?`<button class="btn" onclick="addCert('${p.id}')">+ مستخلص</button>`:isS?`<button class="btn" onclick="addMadin('${p.id}')">+ مدين</button>`:`<button class="btn" onclick="addOrder('${p.id}')">+ أمر توريد</button>`}
   <button class="btn" onclick="addPay('${p.id}')">${isS?'+ دفعة سراكي':'+ دفعة'}</button>
+  ${isS?'':`<button class="btn ghost" onclick="addInv('${p.id}')">+ فاتورة</button>`}
   ${!isC&&!isS?`<button class="btn ghost" onclick="addAdj('${p.id}')">+ تسوية</button>`:''}
   <button class="btn ghost" onclick="window.print()">🖨 طباعة</button>
  </div></div>
@@ -497,7 +500,6 @@ function addCert(pid){const p=party(pid);const pps=partyProjects(p);
   <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
   <div><label>قيمة المستخلص (الأعمال) *</label><input id="f_amt" type="number" step="any" oninput="certRecalc()"></div></div>
  <div><label>بيان</label><input id="f_note" placeholder="مستخلص رقم …"></div>
- <div style="margin-top:6px"><label><input type="checkbox" id="f_asinv"> الحركة دي فاتورة من المقاول (بدل المستخلص)</label></div>
  <div class="sec">إضافات</div>
  <div class="ded"><label><input type="checkbox" data-chk="vat" onchange="certRecalc()"> ضريبة القيمة المضافة (14%)</label><input data-add="vat" type="number" step="any" placeholder="بدون" disabled oninput="certNet()"></div>
  <div class="sec">الاستقطاعات</div>
@@ -526,17 +528,17 @@ function certNet(){const a=parseFloat(f_amt.value)||0;
 function saveCert(pid){const a=parseFloat(f_amt.value);if(!a)return;
  const ded=[];document.querySelectorAll('[data-ded]').forEach(el=>{const v=parseFloat(el.value);if(v>0)ded.push({t:el.dataset.ded,a:v})});
  const vat=parseFloat((document.querySelector('[data-add="vat"]')||{}).value)||0;
- S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'cert',amount:a,vat,date:f_date.value,note:f_note.value.trim(),ded,...(f_asinv.checked?{asInv:true}:{})});save();dlg.close();render()}
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'cert',amount:a,vat,date:f_date.value,note:f_note.value.trim(),ded});save();dlg.close();render()}
 function addOrder(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('أمر توريد جديد — '+p.name,`<div class="frow c3">
   <div><label>المشروع</label><select id="f_proj">${projOpts(pps[0]||'p1')}</select></div>
   <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
   <div><label>قيمة أمر التوريد *</label><input id="f_amt" type="number" step="any"></div></div>
- <div class="frow c2"><div><label>قيمة الفاتورة المرفوعة (لو اترفعت)</label><input id="f_inv" type="number" step="any" value="0"></div>
- <div><label>بيان</label><input id="f_note" placeholder="أمر توريد رقم …"></div></div>
+ <div><label>بيان</label><input id="f_note" placeholder="أمر توريد رقم …"></div>
+ <p class="mut">الفاتورة بتتسجل بعد كده بزر "+ فاتورة" (مستقلة عن أمر التوريد وممكن تختلف عنه).</p>
  ${curHTML()}<div class="bar" style="margin-top:10px"><button class="btn" onclick="saveOrder('${pid}')">حفظ</button></div>`)}
 function saveOrder(pid){const a=parseFloat(f_amt.value);if(!a)return;const c=curRead(a);if(!c)return;
- const iv=parseFloat(f_inv.value)||0;if(c.fx){c.finv=iv;c.inv=r2(iv*c.fx)}else c.inv=iv;
+ c.inv=0;
  S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'order',...c,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
 function addMadin(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('مدين جديد — '+p.name,`<div class="frow c3">
@@ -569,6 +571,28 @@ function addAdj(pid){const p=party(pid);openDlg('تسوية رصيد — '+esc(p
 function saveAdj(pid){const a=parseFloat(f_amt.value);if(!a)return;const c=curRead(a);if(!c)return;
  S.txns.push({id:uid(),partyId:pid,proj:'',kind:'adj',...c,date:f_date.value,note:f_note.value.trim()});save();dlg.close();render()}
 function delTxn(id){if(!confirm('حذف هذه الحركة؟'))return;S.txns=S.txns.filter(t=>t.id!==id);save();render()}
+
+// ============ الفواتير (سجل مستقل عن أمر التوريد / المستخلص) ============
+const BYL={'':'لم يُحدد من رفعها',self:'رفعها الطرف نفسه',other:'رفعتها جهة أخرى'};
+function invRow(t,span,list){const tg=t.orderId&&(list||S.txns).find(x=>x.id===t.orderId);
+ const df=tg?t.amount-tg.amount:0;
+ const lk=tg?`<div class="mut">مرتبطة بـ ${tg.kind==='cert'?'مستخلص':'أمر توريد'} ${fmt(tg.amount)} (${Math.abs(df)<0.005?'نفس القيمة':df>0?'أعلى بمقدار '+fmt(df):'أقل بمقدار '+fmt(-df)})</div>`:'';
+ return `<tr style="background:#f0f9ff"><td>${t.date}</td><td><b>فاتورة</b>${t.note?` — ${esc(t.note)}`:''} <span class="mut">· ${BYL[t.by||'']}</span>${lk}</td><td>${esc(projName(t.proj))}</td><td class="num" colspan="${span}">${fmt(t.amount)} <span class="mut">(معلومة، لا تدخل في الرصيد)</span></td><td class="noprint"><button class="btn sm danger" onclick="delTxn('${t.id}')">حذف</button></td></tr>`}
+function addInv(pid,link){const p=party(pid);const isC=p.type==='contractor';const k=isC?'cert':'order';
+ const opts=S.txns.filter(t=>t.partyId===pid&&t.kind===k).sort((a,b)=>a.date<b.date?-1:1);const lt=link&&S.txns.find(x=>x.id===link);
+ openDlg('فاتورة جديدة — '+esc(p.name),`<div class="frow c3">
+  <div><label>المشروع</label><select id="f_proj">${projOpts((lt&&lt.proj)||partyProjects(p)[0]||'p1')}</select></div>
+  <div><label>التاريخ</label><input id="f_date" type="date" value="${today()}"></div>
+  <div><label>قيمة الفاتورة *</label><input id="f_amt" type="number" step="any"></div></div>
+ <div class="frow c2"><div><label>رقم الفاتورة / بيان</label><input id="f_note"></div>
+ <div><label>مرتبطة بـ ${isC?'مستخلص':'أمر توريد'} (اختياري)</label><select id="f_link"><option value="">بدون ربط</option>${opts.map(o=>`<option value="${o.id}" ${link===o.id?'selected':''}>${o.date} — ${fmt(o.amount)}${o.note?' — '+esc(o.note):''}</option>`).join('')}</select></div></div>
+ <div><label>مين رفع الفاتورة</label><select id="f_by"><option value="" ${!p.invBy?'selected':''}>غير محدد</option><option value="self" ${p.invBy==='self'?'selected':''}>${isC?'المقاول':'المورد'} نفسه</option><option value="other" ${p.invBy==='other'?'selected':''}>جهة أخرى</option></select></div>
+ <p class="mut" style="margin-top:6px">الفاتورة سجل مستقل وممكن تكون أعلى أو أقل من ${isC?'المستخلص':'أمر التوريد'}. مش بتغير الرصيد.</p>
+ <div class="bar" style="margin-top:10px"><button class="btn" onclick="saveInvoice('${pid}')">حفظ الفاتورة</button></div>`)}
+function saveInvoice(pid){const a=parseFloat(f_amt.value);if(!a)return;
+ S.txns.push({id:uid(),partyId:pid,proj:f_proj.value,kind:'inv',amount:a,date:f_date.value,note:f_note.value.trim(),orderId:f_link.value||undefined,by:f_by.value});save();dlg.close();render()}
+// ترحيل مرة واحدة: كل أمر توريد عليه فاتورة قديمة (رقم واحد) يتحول لسجل فاتورة مرتبط. آمن للتكرار.
+function migrateInvoices(){let n=0;S.txns.slice().forEach(t=>{if(t.kind==='order'&&t.inv>0&&!t.invMig){S.txns.push({id:uid(),partyId:t.partyId,proj:t.proj,kind:'inv',amount:t.inv,date:t.date,note:'فاتورة مرحّلة من أمر التوريد',orderId:t.id,by:'',mig:true});t.invMig=true;n++}});if(n)save();return n}
 // ============ العهد ============
 function renderCustody(){
  const persons=[...new Set(S.custody.map(c=>c.person))];
@@ -632,8 +656,8 @@ function renderReports(){
  const totalCost=sum(r=>r.cost),totalRev=sum(r=>r.rev);
  const deps={};ct.forEach(p=>{const k=(p.sec||'').trim()||'غير محدد';const d=deps[k]=deps[k]||{n:0,net:0,pays:0};const t=cTotals(pTx(p.id));d.n++;d.net+=t.net;d.pays+=t.pays});
  const depRows=Object.entries(deps).sort((a,b)=>b[1].net-a[1].net);
- const notRaised=S.txns.filter(t=>t.kind==='order'&&(t.inv||0)<t.amount);
- const viaExt=S.txns.filter(t=>t.kind==='order'&&(t.inv||0)>0&&t.note&&t.note.includes('عن طريق'));
+ const notRaised=S.txns.filter(t=>t.kind==='order'&&oInv(t)<t.amount-0.005);
+ const viaExt=S.txns.filter(t=>t.kind==='order'&&oInv(t)>0&&t.note&&t.note.includes('عن طريق'));
  const dueAll=S.parties.map(p=>{const t=p.type==='contractor'?cTotals(pTx(p.id)):p.type==='supplier'?sTotals(pTx(p.id)):sarTotals(pTx(p.id));return{p,bal:t.bal}});
  const dueList=dueAll.filter(x=>x.bal>0.005&&!x.p.excluded).sort((a,b)=>b.bal-a.bal);
  const exclDue=dueAll.filter(x=>x.bal>0.005&&x.p.excluded).sort((a,b)=>b.bal-a.bal);
@@ -664,7 +688,7 @@ function renderReports(){
  ${st.some(p=>p.excluded)?`<div class="mut" style="margin-top:4px">مستبعد من المستحقات (${st.filter(p=>p.excluded).length}): ${st.filter(p=>p.excluded).map(p=>`${esc(p.name)}${p.exclNote?` — ${esc(p.exclNote)}`:''}`).join(' · ')}</div>`:''}
  ${mkWho(sk,sarTotals,t=>t.madin,'#0f766e','سراكي')}
  </div>`;
- const oRow=t=>{const sp=party(t.partyId);return `<tr><td>${t.date}</td><td><b>${esc(sp?sp.name:'')}</b></td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(t.inv||0)}</td><td class="num">${fmt(t.amount-(t.inv||0))}</td><td class="mut">${esc(t.note||'')}</td></tr>`};
+ const oRow=t=>{const sp=party(t.partyId);return `<tr><td>${t.date}</td><td><b>${esc(sp?sp.name:'')}</b></td><td>${esc(projName(t.proj))}</td><td class="num">${fmt(t.amount)}</td><td class="num">${fmt(oInv(t))}</td><td class="num">${fmt(Math.max(0,t.amount-oInv(t)))}</td><td class="mut">${esc(t.note||'')}</td></tr>`};
  main.innerHTML=`
  <div class="card noprint"><div class="bar"><h2 style="margin:0">تقارير الإدارة</h2><span class="sp"></span><button class="btn ghost" onclick="exportXLSX()">⬇ Excel</button> <button class="btn" onclick="window.print()">🖨 طباعة</button></div></div>
  <div class="print-only" style="text-align:center;margin-bottom:10px"><h2>${esc(S.settings.coName||'محاسبة المقاولين والموردين')}</h2><div>تقرير الإدارة — ${new Date().toLocaleDateString('ar-EG')}</div></div>
@@ -829,43 +853,48 @@ function renderMgmt(kind){
  <div class="stmt-head"><div style="font-size:18px;font-weight:700">${esc(S.settings.coName||'محاسبة المقاولين والموردين')}</div><div style="font-size:15px;font-weight:700;color:var(--pri2)">${isS?'تقرير الموردين':'تقرير المقاولين'} — للإدارة</div><div class="mut">بتاريخ ${now}</div></div>`;
  const kpi=(l,v,c)=>`<div class="kpi ${c||''}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
  const tbl=(h,body)=>`<div style="overflow-x:auto"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${body}</table></div>`;
+ // الفواتير: كل سجل فاتورة (والقديمة غير المرحّلة) مع من رفعها
+ const ents=r=>{const e=[];r.tx.forEach(t=>{if(t.kind==='inv')e.push({amt:t.amount,by:t.by||r.p.invBy||'',t});else if(isS&&t.kind==='order'&&!t.invMig&&t.inv>0)e.push({amt:t.inv,by:r.p.invBy||'',t:null})});return e};
+ const byCat=k=>rows.map(r=>({r,a:ents(r).filter(e=>e.by===k).reduce((s,e)=>s+e.amt,0)})).filter(x=>x.a>0.005).sort((a,b)=>b.a-a.a);
+ const gS=byCat('self'),gO=byCat('other'),gU=byCat('');const sum=a=>a.reduce((s,x)=>s+x.a,0);
+ const who=isS?'المورد':'المقاول';
+ const list=(a)=>a.length?tbl([who,'القسم','قيمة الفواتير'],a.map(x=>`<tr><td><b>${esc(x.r.p.name)}</b></td><td>${esc(x.r.d)}</td><td class="num">${fmt(x.a)}</td></tr>`).join('')):'<div class="empty">لا يوجد</div>';
+ const dInv=zero();rows.forEach(r=>ents(r).forEach(()=>dInv[r.d]++));
+ // فواتير تختلف عن الأمر / المستخلص
+ const k2=isS?'order':'cert';const dif=[];rows.forEach(r=>r.tx.forEach(t=>{if(t.kind===k2){const li=r.tx.filter(x=>x.kind==='inv'&&x.orderId===t.id);const o=(isS&&!t.invMig?(t.inv||0):0)+li.reduce((s,x)=>s+x.amount,0);if(o>0.005&&Math.abs(o-t.amount)>0.005)dif.push({r,t,o,d:o-t.amount})}}));
+ const difCard=`<div class="card"><h2>الفواتير مقابل ${isS?'أمر التوريد':'المستخلص'}: أعلى أو أقل منه (${dif.length})</h2><div class="mut" style="margin:-4px 0 8px">الفرق السالب قد يعني أن جزءا من ${isS?'الأمر':'المستخلص'} لم يُفوتر بعد، أو أن الفاتورة أقل فعلا (مثلا بنود معفاة من الضريبة). الفرق الموجب معناه فاتورة أعلى.</div>${dif.length?tbl([who,'التاريخ',isS?'أمر التوريد':'المستخلص','الفواتير','الفرق'],dif.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d)).map(x=>`<tr><td><b>${esc(x.r.p.name)}</b></td><td>${x.t.date}</td><td class="num">${fmt(x.t.amount)}</td><td class="num">${fmt(x.o)}</td><td class="num"><b>${x.d>0?'+':''}${fmt(x.d)}</b></td></tr>`).join('')):'<div class="empty">لا يوجد (كل فاتورة مسجلة تساوي قيمة '+(isS?'أمرها':'مستخلصها')+')</div>'}</div>`;
+ const split=`<div class="sec">الفواتير حسب من رفعها</div>
+  <div class="grid c3">${kpi('رفعها '+who+' نفسه',fmt(sum(gS)))}${kpi('رفعتها جهة أخرى',fmt(sum(gO)))}${kpi('لم يُحدد من رفعها',fmt(sum(gU)),'amb')}</div>
+  ${gU.length?`<div class="mut" style="margin:6px 0">لم يتحدد بعد من رفع فواتير ${gU.length} ${who}. يتحدد من خانة "مين رفع الفاتورة" في كل فاتورة.</div>`:''}
+  <div class="card"><h2>فواتير رفعها ${isS?'الموردون':'المقاولون'} أنفسهم (${gS.length})</h2>${list(gS)}</div>
+  <div class="card"><h2>فواتير رفعتها جهات أخرى (${gO.length})</h2>${list(gO)}</div>
+  ${gU.length?`<div class="card"><h2>فواتير مرفوعة ولم يُحدد من رفعها (${gU.length})</h2>${list(gU)}</div>`:''}`;
  let out=head;
  if(isS){
   const raised=rows.reduce((s,r)=>s+r.t.inv,0),notR=rows.reduce((s,r)=>s+r.t.notInv,0),ord=rows.reduce((s,r)=>s+r.t.ord,0);
-  const grp=k=>rows.filter(r=>(r.p.invBy||'')===k&&r.t.inv>0.005).sort((a,b)=>b.t.inv-a.t.inv);
-  const gS=grp('self'),gO=grp('other'),gU=grp('');
-  const sum=a=>a.reduce((s,r)=>s+r.t.inv,0);
   const notL=rows.filter(r=>r.t.notInv>0.005).sort((a,b)=>b.t.notInv-a.t.notInv);
-  const dInv=zero(),dNot=zero();rows.forEach(r=>r.tx.forEach(t=>{if(t.kind==='order'){if((t.inv||0)>0.005)dInv[r.d]++;if(t.amount-(t.inv||0)>0.005)dNot[r.d]++}}));
-  const list=(a)=>a.length?tbl(['المورد','القسم','قيمة الفواتير المرفوعة'],a.map(r=>`<tr><td><b>${esc(r.p.name)}</b></td><td>${esc(r.d)}</td><td class="num">${fmt(r.t.inv)}</td></tr>`).join('')):'<div class="empty">لا يوجد</div>';
+  const dNot=zero();rows.forEach(r=>r.tx.forEach(t=>{if(t.kind==='order'&&t.amount-oInv(t,r.tx)>0.005)dNot[r.d]++}));
   out+=`<div class="grid c4">${kpi('عدد الموردين',fmt(rows.length))}${kpi('استلموا دفعات',fmt(paidN),'grn')}${kpi('إجمالي الدفعات',fmt(total),'grn')}${kpi('إجمالي أوامر التوريد',fmt(ord))}</div>
   <div class="grid c3" style="margin-top:10px">${kpi('فواتير مرفوعة',fmt(raised),'grn')}${kpi('فواتير لم ترفع',fmt(notR),'amb')}${kpi('موردون عليهم فواتير لم ترفع',fmt(notL.length),'amb')}</div>
-  <div class="sec">الفواتير المرفوعة حسب من رفعها</div>
-  <div class="grid c3">${kpi('رفعها المورد نفسه',fmt(sum(gS)))}${kpi('رفعتها جهة أخرى',fmt(sum(gO)))}${kpi('لم يُحدد من رفعها',fmt(sum(gU)),'amb')}</div>
-  ${gU.length?`<div class="mut" style="margin:6px 0">لم يتحدد بعد من رفع فواتير ${gU.length} مورد. حدده من تعديل المورد (خانة "الفواتير المرفوعة بواسطة").</div>`:''}
-  <div class="card"><h2>فواتير رفعها الموردون أنفسهم (${gS.length})</h2>${list(gS)}</div>
-  <div class="card"><h2>فواتير رفعتها جهات أخرى عنهم (${gO.length})</h2>${list(gO)}</div>
-  ${gU.length?`<div class="card"><h2>فواتير مرفوعة ولم يُحدد من رفعها (${gU.length})</h2>${list(gU)}</div>`:''}
+  ${split}${difCard}
   <div class="card"><h2>فواتير لم ترفع بعد (${notL.length} مورد)</h2>${notL.length?tbl(['المورد','القسم','أوامر التوريد','لم يُرفع'],notL.map(r=>`<tr><td><b>${esc(r.p.name)}</b></td><td>${esc(r.d)}</td><td class="num">${fmt(r.t.ord)}</td><td class="num"><b>${fmt(r.t.notInv)}</b></td></tr>`).join('')+`<tr class="ttl"><td colspan="3"><b>الإجمالي</b></td><td class="num"><b>${fmt(notR)}</b></td></tr>`):'<div class="empty">لا يوجد</div>'}</div>
   <div class="sec">الرسوم حسب القسم</div>
-  <div class="grid c2">${depChart(dPay,'إجمالي الدفعات لكل قسم','#0f766e')}${depChart(dInv,'عدد الفواتير المرفوعة لكل قسم (أوامر)','#15803d',' فاتورة')}</div>
-  <div class="grid c2">${depChart(dNot,'عدد الفواتير التي لم ترفع لكل قسم (أوامر)','#b45309',' أمر')}${depChart((()=>{const o=zero();rows.forEach(r=>{if(r.t.notInv>0.005)o[r.d]+=r.t.notInv});return o})(),'قيمة الفواتير التي لم ترفع لكل قسم','#b91c1c')}</div>
+  <div class="grid c2">${depChart(dPay,'إجمالي الدفعات لكل قسم','#0f766e')}${depChart(dInv,'عدد الفواتير المرفوعة لكل قسم','#15803d',' فاتورة')}</div>
+  <div class="grid c2">${depChart(dNot,'عدد أوامر التوريد التي لم ترفع فواتيرها لكل قسم','#b45309',' أمر')}${depChart((()=>{const o=zero();rows.forEach(r=>{if(r.t.notInv>0.005)o[r.d]+=r.t.notInv});return o})(),'قيمة الفواتير التي لم ترفع لكل قسم','#b91c1c')}</div>
   <div class="card"><h2>دفعات كل مورد</h2>${(()=>{const pr=rows.filter(r=>r.t.pays>0.005).sort((a,b)=>b.t.pays-a.t.pays);return tbl(['كود','المورد','القسم','أوامر التوريد','الدفعات','فواتير مرفوعة','لم ترفع','الرصيد'],pr.map(r=>`<tr><td>${esc(r.p.code)}</td><td><b>${esc(r.p.name)}</b></td><td>${esc(r.d)}</td><td class="num">${fmt(r.t.ord)}</td><td class="num"><b>${fmt(r.t.pays)}</b></td><td class="num">${fmt(r.t.inv)}</td><td class="num">${fmt(r.t.notInv)}</td><td class="num">${fmt(r.t.bal)}</td></tr>`).join('')+`<tr class="ttl"><td colspan="4"><b>الإجمالي (${pr.length} مورد)</b></td><td class="num"><b>${fmt(total)}</b></td><td colspan="3"></td></tr>`)})()}
   <div class="mut" style="margin-top:6px">موردون بدون أي دفعة: ${rows.length-paidN}</div></div>`;
  }else{
-  const certN=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='cert'&&!t.asInv).length,0),invN=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='cert'&&t.asInv).length,0);
-  const certV=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='cert'&&!t.asInv).reduce((a,t)=>a+t.amount,0),0),invV=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='cert'&&t.asInv).reduce((a,t)=>a+t.amount,0),0);
-  const dCnt=zero(),dInvN=zero(),dCertN=zero();rows.forEach(r=>{dCnt[r.d]++;r.tx.forEach(t=>{if(t.kind==='cert'){if(t.asInv)dInvN[r.d]++;else dCertN[r.d]++}})});
-  const per=rows.map(r=>({r,c:r.tx.filter(t=>t.kind==='cert'&&!t.asInv).reduce((a,t)=>a+t.amount,0),i:r.tx.filter(t=>t.kind==='cert'&&t.asInv).reduce((a,t)=>a+t.amount,0)}));
-  const invL=per.filter(x=>x.i>0.005).sort((a,b)=>b.i-a.i);
+  const certN=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='cert').length,0),certV=rows.reduce((s,r)=>s+r.t.certs,0);
+  const invN=rows.reduce((s,r)=>s+r.tx.filter(t=>t.kind==='inv').length,0),invV=rows.reduce((s,r)=>s+r.t.inv,0);
+  const dCnt=zero(),dCertN=zero();rows.forEach(r=>{dCnt[r.d]++;r.tx.forEach(t=>{if(t.kind==='cert')dCertN[r.d]++})});
   out+=`<div class="grid c4">${kpi('عدد المقاولين',fmt(rows.length))}${kpi('استلموا دفعات',fmt(paidN),'grn')}${kpi('إجمالي الدفعات',fmt(total),'grn')}${kpi('إجمالي المستخلصات (أعمال)',fmt(certV))}</div>
-  <div class="grid c3" style="margin-top:10px">${kpi('عدد المستخلصات',fmt(certN))}${kpi('فواتير المقاولين (بدل المستخلص)',fmt(invN)+' / '+fmt(invV),'amb')}${kpi('إجمالي الاستقطاعات',fmt(rows.reduce((s,r)=>s+r.t.deds,0)))}</div>
+  <div class="grid c3" style="margin-top:10px">${kpi('عدد المستخلصات',fmt(certN))}${kpi('الفواتير ('+fmt(invN)+')',fmt(invV),'amb')}${kpi('إجمالي الاستقطاعات',fmt(rows.reduce((s,r)=>s+r.t.deds,0)))}</div>
   ${certN+invN===0?'<div class="mut" style="margin:8px 0">لم تُسجل مستخلصات أو فواتير للمقاولين بعد، فالأرقام تعبر عن الدفعات فقط.</div>':''}
-  <div class="card"><h2>فواتير رفعها المقاولون (${invL.length})</h2>${invL.length?tbl(['المقاول','القسم','قيمة الفواتير'],invL.map(x=>`<tr><td><b>${esc(x.r.p.name)}</b></td><td>${esc(x.r.d)}</td><td class="num">${fmt(x.i)}</td></tr>`).join('')):'<div class="empty">لا يوجد</div>'}</div>
+  ${split}${difCard}
   <div class="sec">الرسوم حسب القسم</div>
   <div class="grid c2">${depChart(dPay,'إجمالي الدفعات لكل قسم','#0f766e')}${depChart(dCnt,'عدد المقاولين لكل قسم','#7c3aed',' مقاول')}</div>
-  <div class="grid c2">${depChart(dInvN,'عدد فواتير المقاولين لكل قسم','#15803d',' فاتورة')}${depChart(dCertN,'عدد المستخلصات لكل قسم','#b45309',' مستخلص')}</div>
-  <div class="card"><h2>مستخلصات ودفعات كل مقاول</h2>${(()=>{const pr=per.filter(x=>x.r.t.pays>0.005||x.c>0||x.i>0).sort((a,b)=>b.r.t.pays-a.r.t.pays);return tbl(['كود','المقاول','القسم','مستخلصات','فواتير','الدفعات','الرصيد'],pr.map(x=>`<tr><td>${esc(x.r.p.code)}</td><td><b>${esc(x.r.p.name)}</b></td><td>${esc(x.r.d)}</td><td class="num">${fmt(x.c)}</td><td class="num">${fmt(x.i)}</td><td class="num"><b>${fmt(x.r.t.pays)}</b></td><td class="num">${fmt(x.r.t.bal)}</td></tr>`).join('')+`<tr class="ttl"><td colspan="3"><b>الإجمالي (${pr.length} مقاول)</b></td><td class="num"><b>${fmt(certV)}</b></td><td class="num"><b>${fmt(invV)}</b></td><td class="num"><b>${fmt(total)}</b></td><td></td></tr>`)})()}
+  <div class="grid c2">${depChart(dInv,'عدد فواتير المقاولين لكل قسم','#15803d',' فاتورة')}${depChart(dCertN,'عدد المستخلصات لكل قسم','#b45309',' مستخلص')}</div>
+  <div class="card"><h2>مستخلصات وفواتير ودفعات كل مقاول</h2>${(()=>{const pr=rows.filter(r=>r.t.pays>0.005||r.t.certs>0||r.t.inv>0).sort((a,b)=>b.t.pays-a.t.pays);return tbl(['كود','المقاول','القسم','مستخلصات','فواتير','الدفعات','الرصيد'],pr.map(r=>`<tr><td>${esc(r.p.code)}</td><td><b>${esc(r.p.name)}</b></td><td>${esc(r.d)}</td><td class="num">${fmt(r.t.certs)}</td><td class="num">${fmt(r.t.inv)}</td><td class="num"><b>${fmt(r.t.pays)}</b></td><td class="num">${fmt(r.t.bal)}</td></tr>`).join('')+`<tr class="ttl"><td colspan="3"><b>الإجمالي (${pr.length} مقاول)</b></td><td class="num"><b>${fmt(certV)}</b></td><td class="num"><b>${fmt(invV)}</b></td><td class="num"><b>${fmt(total)}</b></td><td></td></tr>`)})()}
   <div class="mut" style="margin-top:6px">مقاولون بدون أي دفعة: ${rows.length-paidN}</div></div>`;
  }
  main.innerHTML=out}
@@ -928,6 +957,7 @@ function exportXLSX(){
    else if(t.kind==='madin'){lbl='مدين';inc=t.amount;run+=inc}
    else if(t.kind==='order'){lbl='أمر توريد';inc=t.amount;run+=inc}
    else if(t.kind==='adj'){lbl='تسوية';inc=t.amount;run+=inc}
+   else if(t.kind==='inv'){lbl='فاتورة '+t.amount+' (معلومة، خارج الرصيد)'}
    else{lbl='دفعة';pay=t.amount;run-=pay}
    st.push([p.code,p.name,typ[p.type],t.date,lbl+(t.note?' — '+t.note:''),projName(t.proj)||'',inc||'',pay||'',ds||'',run])})});
  const sM=S.parties.filter(p=>p.type==='supplier'&&!p.excluded);
