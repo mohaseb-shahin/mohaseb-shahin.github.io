@@ -85,6 +85,7 @@ a{color:var(--pri)}
  .ssign{display:grid} .brow{page-break-inside:avoid} .card{page-break-inside:avoid}
 }
 
+.dcols{display:flex;gap:10px;align-items:flex-end;overflow-x:auto;padding:6px 2px}.dcol{min-width:64px;text-align:center}.dbars{display:flex;gap:3px;align-items:flex-end;height:130px;justify-content:center}.dbar{width:18px;border-radius:3px 3px 0 0}.dbar.d{background:#0f766e}.dbar.p{background:#d97706}.dlab{font-size:11.5px;color:var(--mut);margin-top:3px;direction:ltr}.dv{font-size:11px;direction:ltr}
 .empty{color:var(--mut);text-align:center;padding:18px;font-size:13.5px}
 .sec{font-size:13px;font-weight:700;color:var(--pri2);margin:14px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
 .lock{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:99}
@@ -117,7 +118,7 @@ a{color:var(--pri)}
 </head>
 <body>
 <div id="lock" class="lock"><div class="box"><h1>برنامج محاسبة المقاولين والموردين</h1><p>بياناتك مشفرة ومحفوظة على السيرفر وتظهر على أي جهاز.<br>أول مرة تفتح البرنامج؟ اكتب أي كلمة سر تعجبك واحفظها كويس — هتدخل بيها من كل أجهزتك بعد كده.</p><input id="lockPass" type="password" placeholder="كلمة السر" onkeydown="if(event.key==='Enter')unlock()"><button class="btn" style="width:100%" onclick="unlock()">دخول</button><div class="err" id="lockErr"></div></div></div>
-<header><h1>برنامج محاسبة المقاولين والموردين</h1><p>مستخلصات · دفعات · استقطاعات · أوامر توريد · عهد<span id="saveStatus"></span> <a href="#" onclick="location.replace(location.pathname+'?v='+Date.now());return false" style="color:#fff;margin-inline-start:10px;font-size:12px;text-decoration:underline">🔄 تحديث (إصدار 30-11)</a></p></header>
+<header><h1>برنامج محاسبة المقاولين والموردين</h1><p>مستخلصات · دفعات · استقطاعات · أوامر توريد · عهد<span id="saveStatus"></span> <a href="#" onclick="location.replace(location.pathname+'?v='+Date.now());return false" style="color:#fff;margin-inline-start:10px;font-size:12px;text-decoration:underline">🔄 تحديث (إصدار 02-12)</a></p></header>
 <nav id="nav"></nav>
 <main id="main"></main>
 <dialog id="dlg"><div class="dhead"><b id="dlgTitle"></b><button onclick="dlg.close()">✕</button></div><div class="dbody" id="dlgBody"></div></dialog>
@@ -268,7 +269,7 @@ function curRead(a){const sel=document.getElementById('f_cur');if(!sel||sel.valu
  return{amount:r2(a*fx),cur:sel.value,famt:a,fx}}
 
 // ============ التنقل ============
-const TABS=[['dash','الرئيسية'],['charts','الرسوم'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['rs','تقرير الموردين'],['rc','تقرير المقاولين'],['fx','فروق العملة'],['tools','الأدوات'],['alerts','التنبيهات'],['settings','الإعدادات']];
+const TABS=[['dash','الرئيسية'],['charts','الرسوم'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['dyn','تقارير ديناميكية'],['rs','تقرير الموردين'],['rc','تقرير المقاولين'],['fx','فروق العملة'],['tools','الأدوات'],['alerts','التنبيهات'],['settings','الإعدادات']];
 let cur='dash',stmtPid='',stmtProj='',fltQ='',fltProj='';
 function go(t){cur=t;try{history.replaceState(null,'','#'+t+(t==='stmt'&&stmtPid?':'+stmtPid:''))}catch(e){}render()}
 const dlg=document.getElementById('dlg'),dlgBody=document.getElementById('dlgBody'),dlgTitle=document.getElementById('dlgTitle');
@@ -276,7 +277,7 @@ function openDlg(title,html){dlgTitle.textContent=title;dlgBody.innerHTML=html;d
 function render(){
  document.getElementById('nav').innerHTML=TABS.map(t=>`<button class="${cur===t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('');
  const m=document.getElementById('main');
- ({dash:renderDash,charts:renderCharts,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),saraki:renderSaraki,custody:renderCustody,stmt:renderStmt,projects:renderProjects,reports:renderReports,rs:()=>renderMgmt('supplier'),rc:()=>renderMgmt('contractor'),fx:renderFx,tools:renderTools,alerts:renderAlerts,settings:renderSettings})[cur]();
+ ({dash:renderDash,charts:renderCharts,contractors:()=>renderParties('contractor'),suppliers:()=>renderParties('supplier'),saraki:renderSaraki,custody:renderCustody,stmt:renderStmt,projects:renderProjects,reports:renderReports,dyn:renderDyn,rs:()=>renderMgmt('supplier'),rc:()=>renderMgmt('contractor'),fx:renderFx,tools:renderTools,alerts:renderAlerts,settings:renderSettings})[cur]();
 }
 // ============ الرئيسية ============
 function renderDash(){
@@ -340,7 +341,7 @@ function renderParties(type){
   ${isC?'<th>المستخلصات</th><th>الاستقطاعات</th><th>الدفعات</th><th>الرصيد</th>':'<th>أوامر التوريد</th><th>فواتير مرفوعة</th><th>لم ترفع</th><th>الدفعات</th><th>الرصيد</th>'}<th></th></tr>
  ${sums.map(({p,t})=>`<tr>
   <td>${esc(p.code)}</td>
-  <td><b>${esc(p.name)}</b>${p.role&&ROLES[p.role]&&p.role!=='contractor'?` <span class="chip type">${ROLES[p.role]}</span>`:''}</td>
+  <td><b>${esc(p.name)}</b>${p.wa?` <button class="btn sm noprint" style="background:#16a34a" title="واتساب" onclick="waAsk('${p.id}')">💬</button>`:''}${p.role&&ROLES[p.role]&&p.role!=='contractor'?` <span class="chip type">${ROLES[p.role]}</span>`:''}</td>
   <td class="mut">${esc(p.works||'')}</td>${isC?`<td class="mut">${esc(p.sec||'')}</td>`:''}
   <td class="mut">${partyProjects(p).map(x=>esc(projName(x))).join('، ')||'-'}</td>
   ${isC?`<td class="num">${fmt(t.certs)}</td><td class="num">${fmt(t.deds)}</td><td class="num">${fmt(t.pays)}</td><td class="num"><b>${fmt(t.bal)}</b></td>`
@@ -496,6 +497,12 @@ function renderStmt(){
 // ============ إدخالات ============
 function projOpts(sel){return S.projects.map(x=>`<option value="${x.id}" ${sel===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}
 function today(){return new Date().toISOString().slice(0,10)}
+function waNum(v){let d=String(v||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'');if(!d)return '';if(d.startsWith('00'))d=d.slice(2);else if(d.startsWith('0'))d='20'+d.slice(1);else if(/^1\d{9}$/.test(d))d='20'+d;return d}
+function waLink(p,msg){const n=waNum(p.wa);if(!n)return '';const m=msg!==undefined?msg:(p.waMsg||'');return 'https://wa.me/'+n+(m?'?text='+encodeURIComponent(m):'')}
+function waAsk(id,fromDlg){const p=party(id);if(fromDlg){const a=document.getElementById('f_wa');if(a){const v=a.value.trim();if(v)p.wa=v;else delete p.wa;save()}}
+ if(!waNum(p.wa)){alert('اكتب رقم واتساب الأول (مثال: 01012345678) واحفظه');return}
+ openDlg('رسالة واتساب — '+p.name,`<div class="mut" dir="ltr" style="text-align:right;margin-bottom:6px">${esc(p.wa)}</div><label>الرسالة (اكتب جديدة أو عدّل آخر رسالة)</label><textarea id="f_wamsg" rows="5" placeholder="اكتب الرسالة…">${esc(p.waMsg||'')}</textarea><div class="mut" style="margin:6px 0">آخر رسالة اتبعتت لهذا الطرف بتظهر هنا كاقتراح.</div><div class="bar"><button class="btn" style="background:#16a34a" onclick="waSend('${id}')">💬 افتح واتساب بالرسالة</button><span class="sp"></span><button class="btn" onclick="dlg.close()">إلغاء</button></div>`)}
+function waSend(id){const p=party(id);const m=document.getElementById('f_wamsg').value.trim();const u=waLink(p,m);if(!u)return;if(m)p.waMsg=m;else delete p.waMsg;save();dlg.close();window.open(u,'_blank','noopener')}
 function addParty(type){const isC=type==='contractor',isS=type==='saraki';
  openDlg(isC?'مقاول جديد':isS?'سراكي جديد':'مورد جديد',`<div class="frow c2"><div><label>الكود</label><input id="f_code"></div><div><label>الاسم *</label><input id="f_name"></div></div>
  <div class="frow c2"><div><label>${isS?'الوصف (حدادة يومية، نقل، ايجار…)':'الأعمال'}</label><input id="f_works"></div><div><label>${isC?'القسم (مدني/ميكانيكا/كهرباء)':'ملاحظة'}</label><input id="f_sec"></div></div>
@@ -509,9 +516,11 @@ function editParty(id){const p=party(id);const isC=p.type==='contractor',isS=p.t
  <div class="frow c2"><div><label>الأعمال</label><input id="f_works" value="${esc(p.works||'')}"></div><div><label>القسم / ملاحظة</label><input id="f_sec" value="${esc(p.sec||'')}"></div></div>
  ${isC||isS?`<div class="frow c2"><div><label>النوع</label><select id="f_role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${p.role===k?'selected':''}>${v}</option>`).join('')}</select></div></div>`:''}
  ${p.type==='supplier'?`<div class="frow c2"><div><label>الفواتير المرفوعة لهذا المورد اترفعت بواسطة</label><select id="f_invby"><option value="">غير محدد</option><option value="self" ${p.invBy==='self'?'selected':''}>المورد نفسه</option><option value="other" ${p.invBy==='other'?'selected':''}>جهة أخرى</option></select></div></div>`:''}
+ <div class="frow c2"><div><label>رقم واتساب (مثال 01012345678)</label><input id="f_wa" type="tel" inputmode="tel" dir="ltr" value="${esc(p.wa||'')}"></div></div>
+ <div style="margin:4px 0 10px"><button class="btn" style="background:#16a34a" onclick="waAsk('${id}',1)">💬 رسالة واتساب</button></div>
  <div class="frow c2"><div><label>مستبعد من المستحقات؟</label><select id="f_excl"><option value="">لا</option><option value="1" ${p.excluded?'selected':''}>نعم</option></select></div><div><label>سبب الاستبعاد</label><input id="f_excln" value="${esc(p.exclNote||'')}"></div></div>
  <div class="bar"><button class="btn" onclick="updParty('${id}')">حفظ</button><span class="sp"></span><button class="btn danger" onclick="if(confirm('حذف الطرف وكل حركاته؟'))delParty('${id}')">حذف الطرف</button></div>`)}
-function updParty(id){const p=party(id);p.code=f_code.value.trim();p.name=f_name.value.trim();p.works=f_works.value.trim();p.sec=f_sec.value.trim();{const fr=document.getElementById('f_role');if(fr)p.role=fr.value}p.excluded=f_excl.value==='1';{const ib=document.getElementById('f_invby');if(ib)p.invBy=ib.value}p.exclNote=f_excln.value.trim();save();dlg.close();render()}
+function updParty(id){const p=party(id);p.code=f_code.value.trim();p.name=f_name.value.trim();p.works=f_works.value.trim();p.sec=f_sec.value.trim();{const fr=document.getElementById('f_role');if(fr)p.role=fr.value}p.excluded=f_excl.value==='1';{const ib=document.getElementById('f_invby');if(ib)p.invBy=ib.value}p.exclNote=f_excln.value.trim();{const w=f_wa.value.trim();if(w)p.wa=w;else delete p.wa}save();dlg.close();render()}
 function delParty(id){S.txns=S.txns.filter(t=>t.partyId!==id);S.parties=S.parties.filter(p=>p.id!==id);if(stmtPid===id)stmtPid='';save();dlg.close();render()}
 function addCert(pid){const p=party(pid);const pps=partyProjects(p);
  openDlg('مستخلص جديد — '+p.name,`<div class="frow c3">
@@ -1073,6 +1082,98 @@ function exportJSON(){downloadText(backupText(),'mohaseb-backup-'+today()+'.json
 function importJSON(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=parseBackup(r.result);
  if(!confirm('استيراد النسخة هيستبدل كل بيانات البرنامج الحالية ('+conflictCounts(S)+') بالنسخة دي ('+conflictCounts(o)+'). متأكد؟ (يفضل تصدّر نسخة الأول)'))return;
  S=o;save();render();alert('تم الاستيراد')}catch(e){alert('ملف غير صالح — مفيش حاجة اتغيرت')}el.value=''};r.readAsText(f)}
+// ============ تقارير ديناميكية ============
+var DYN={from:'',to:'',proj:'',type:'',pid:'',sec:'',kinds:{cert:1,order:1,madin:1,adj:1,pay:1,inv:0},title:'ملخص المستحقات والدفعات'};
+const DKL={cert:'مستخلصات',order:'أوامر توريد',madin:'مدين سراكي',adj:'تسويات',pay:'دفعات',inv:'فواتير (معلومة فقط)'};
+const DTL={contractor:'مقاول',supplier:'مورد',saraki:'سراكي'};
+function dMonthStart(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'}
+function dDaysAgo(n){const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+const DPRESETS=[
+ {t:'ملخص المستحقات والدفعات',f:{from:'',to:'',type:'',pid:'',proj:'',sec:'',kinds:{cert:1,order:1,madin:1,adj:1,pay:1,inv:0}}},
+ {t:'دفعات هذا الشهر',f:{from:'M',to:'',type:'',pid:'',proj:'',sec:'',kinds:{pay:1}}},
+ {t:'دفعات آخر 90 يوم',f:{from:'D90',to:'',type:'',pid:'',proj:'',sec:'',kinds:{pay:1}}},
+ {t:'الموردون: أوامر وفواتير',f:{from:'',to:'',type:'supplier',pid:'',proj:'',sec:'',kinds:{order:1,adj:1,pay:1,inv:1}}},
+ {t:'المقاولون: مستخلصات ودفعات',f:{from:'',to:'',type:'contractor',pid:'',proj:'',sec:'',kinds:{cert:1,pay:1,inv:1}}},
+ {t:'السراكي',f:{from:'',to:'',type:'saraki',pid:'',proj:'',sec:'',kinds:{madin:1,pay:1}}}
+];
+function dynRead(){const g=id=>{const e=document.getElementById(id);return e?e.value:''};
+ if(!document.getElementById('dy_from'))return;
+ DYN.from=g('dy_from');DYN.to=g('dy_to');DYN.proj=g('dy_proj');DYN.type=g('dy_type');DYN.pid=g('dy_pid');DYN.sec=g('dy_sec');
+ DYN.kinds={};Object.keys(DKL).forEach(k=>{const e=document.getElementById('dy_k_'+k);DYN.kinds[k]=e&&e.checked?1:0})}
+function dynPreset(i){const p=DPRESETS[i];const f=JSON.parse(JSON.stringify(p.f));
+ f.from=f.from==='M'?dMonthStart():f.from==='D90'?dDaysAgo(90):f.from;
+ Object.assign(DYN,f);DYN.kinds=Object.assign({cert:0,order:0,madin:0,adj:0,pay:0,inv:0},f.kinds);DYN.title=p.t;renderDyn()}
+function dynPartyOpts(){const ps=S.parties.filter(p=>(!DYN.type||p.type===DYN.type)&&(!DYN.sec||p.sec===DYN.sec)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+ return '<option value="">كل الأطراف</option>'+ps.map(p=>`<option value="${p.id}" ${DYN.pid===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}
+function dynTypeChanged(){dynRead();DYN.pid='';const e=document.getElementById('dy_pid');if(e)e.innerHTML=dynPartyOpts()}
+function dynCalc(){
+ const F=DYN,inP=t=>(!F.from||t.date>=F.from)&&(!F.to||t.date<=F.to);
+ const rows=[],det=[],mon={},prj={},sec={};
+ const pv=t=>t.kind==='cert'?{d:t.amount+(t.vat||0)-(t.ded||[]).reduce((a,x)=>a+x.a,0),ded:(t.ded||[]).reduce((a,x)=>a+x.a,0),vat:t.vat||0}:{d:t.amount,ded:0,vat:0};
+ S.parties.forEach(p=>{
+  if(F.type&&p.type!==F.type)return;if(F.pid&&p.id!==F.pid)return;if(F.sec&&p.sec!==F.sec)return;
+  let due=0,pay=0,ded=0,vat=0,inv=0,n=0,cum=0,gross=0;
+  S.txns.forEach(t=>{if(t.partyId!==p.id)return;if(F.proj&&t.proj!==F.proj)return;if(!F.kinds[t.kind])return;
+   if(F.to&&t.date>F.to)return;
+   if(t.kind==='inv'){if(inP(t)){inv+=t.amount;n++;det.push({t,p,d:0,pay:0,inf:t.amount})}return}
+   if(t.kind==='pay'){cum-=t.amount}else{cum+=pv(t).d}
+   if(!inP(t))return;n++;
+   const m=(t.date||'').slice(0,7)||'-';mon[m]=mon[m]||{d:0,p:0};prj[t.proj]=prj[t.proj]||{d:0,p:0};const sc=p.sec||'-';sec[sc]=sec[sc]||{d:0,p:0};
+   if(t.kind==='pay'){pay+=t.amount;mon[m].p+=t.amount;prj[t.proj].p+=t.amount;sec[sc].p+=t.amount;det.push({t,p,d:0,pay:t.amount})}
+   else{const v=pv(t);due+=v.d;ded+=v.ded;vat+=v.vat;gross+=t.amount;mon[m].d+=v.d;prj[t.proj].d+=v.d;sec[sc].d+=v.d;det.push({t,p,d:v.d,pay:0,ded:v.ded,vat:v.vat})}});
+  if(n||cum)rows.push({p,due,pay,ded,vat,inv,n,cum,gross})});
+ rows.sort((a,b)=>b.cum-a.cum);det.sort((a,b)=>a.t.date<b.t.date?-1:a.t.date>b.t.date?1:0);
+ const T=rows.reduce((a,r)=>({due:a.due+r.due,pay:a.pay+r.pay,ded:a.ded+r.ded,vat:a.vat+r.vat,inv:a.inv+r.inv,n:a.n+r.n,cum:a.cum+r.cum}),{due:0,pay:0,ded:0,vat:0,inv:0,n:0,cum:0});
+ return{rows,det,mon,prj,sec,T}}
+function dynColChart(mon){const ks=Object.keys(mon).sort();if(!ks.length)return '<div class="empty">لا توجد حركة في الفترة</div>';
+ const mx=Math.max(1,...ks.map(k=>Math.max(mon[k].d,mon[k].p)));
+ return '<div class="dcols">'+ks.map(k=>`<div class="dcol"><div class="dbars"><div class="dbar d" style="height:${Math.max(1,mon[k].d/mx*100)}%" title="مستحق ${fmt(mon[k].d)}"></div><div class="dbar p" style="height:${Math.max(1,mon[k].p/mx*100)}%" title="دفعات ${fmt(mon[k].p)}"></div></div><div class="dlab">${k}</div><div class="dv">${fmt(mon[k].d)}<br><span style="color:#b45309">${fmt(mon[k].p)}</span></div></div>`).join('')+'</div><div class="mut" style="margin-top:4px"><span style="color:#0f766e">■</span> مستحق (مستخلصات/أوامر/مدين/تسويات) &nbsp; <span style="color:#d97706">■</span> دفعات</div>'}
+function renderDyn(){
+ const secs=[...new Set(S.parties.map(p=>p.sec).filter(Boolean))];
+ main.innerHTML=`<div class="card noprint"><h2>تقارير ديناميكية</h2>
+ <div class="mut" style="margin-bottom:8px">اختار الفترة والمشروع والطرف والحسابات، واضغط «إنشاء التقرير». أو ابدأ من تقرير جاهز:</div>
+ <div class="bar" style="margin-bottom:10px;flex-wrap:wrap">${DPRESETS.map((p,i)=>`<button class="btn sm ghost" onclick="dynPreset(${i})">${p.t}</button>`).join(' ')}</div>
+ <div class="frow c4"><div><label>من تاريخ</label><input id="dy_from" type="date" value="${DYN.from}"></div><div><label>إلى تاريخ</label><input id="dy_to" type="date" value="${DYN.to}"></div>
+ <div><label>المشروع</label><select id="dy_proj"><option value="">كل المشاريع</option>${projOpts(DYN.proj)}</select></div>
+ <div><label>القسم</label><select id="dy_sec" onchange="dynTypeChanged()"><option value="">كل الأقسام</option>${secs.map(x=>`<option ${DYN.sec===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div>
+ <div class="frow c2"><div><label>نوع الطرف</label><select id="dy_type" onchange="dynTypeChanged()"><option value="">الكل</option>${Object.keys(DTL).map(k=>`<option value="${k}" ${DYN.type===k?'selected':''}>${DTL[k]}</option>`).join('')}</select></div>
+ <div><label>الطرف</label><select id="dy_pid">${dynPartyOpts()}</select></div></div>
+ <div><label>الحسابات (البنود المحسوبة)</label><div class="bar" style="flex-wrap:wrap;gap:14px;margin-top:4px">${Object.keys(DKL).map(k=>`<label style="display:flex;gap:4px;align-items:center;font-size:13.5px"><input type="checkbox" id="dy_k_${k}" ${DYN.kinds[k]?'checked':''}> ${DKL[k]}</label>`).join('')}</div></div>
+ <div class="bar" style="margin-top:12px"><button class="btn" onclick="dynRun()">إنشاء التقرير</button><button class="btn ghost" onclick="window.print()">🖨 طباعة</button><button class="btn ghost" onclick="dynXlsx()">⬇ Excel</button></div></div>
+ <div id="dynOut"></div>`;
+ dynOut()}
+function dynRun(){dynRead();DYN.title='تقرير مخصص';dynOut()}
+function dynOut(){
+ const D=dynCalc(),F=DYN,el=document.getElementById('dynOut'),T=D.T;
+ const pn=F.proj?projName(F.proj):'كل المشاريع',who=F.pid?(party(F.pid)||{}).name:(F.type?DTL[F.type]+' (الكل)':'كل الأطراف');
+ const per=(F.from||F.to)?`${F.from||'البداية'} → ${F.to||'اليوم'}`:'كل الفترات';
+ const kl=Object.keys(DKL).filter(k=>F.kinds[k]).map(k=>DKL[k]).join(' + ')||'-';
+ const mTop=Object.keys(D.prj).map(k=>({l:projName(k),v:D.prj[k].d})).sort((a,b)=>b.v-a.v).slice(0,10);
+ const pTop=Object.keys(D.prj).map(k=>({l:projName(k),v:D.prj[k].p})).sort((a,b)=>b.v-a.v).slice(0,10);
+ const top=D.rows.filter(r=>r.cum>0.005).slice(0,10).map(r=>({l:r.p.name,s:DTL[r.p.type],v:r.cum}));
+ const sc=Object.keys(D.sec).map(k=>({l:k,v:D.sec[k].d}));
+ const hasInv=F.kinds.inv,hasContr=D.rows.some(r=>r.p.type==='contractor'&&(r.ded||r.vat));
+ el.innerHTML=`<div class="card"><h2>${esc(F.title)}</h2>
+ <div class="mut">الفترة: <b>${per}</b> · المشروع: <b>${esc(pn)}</b> · الطرف: <b>${esc(who||'-')}</b>${F.sec?' · القسم: <b>'+esc(F.sec)+'</b>':''}<br>الحسابات: ${kl} · تاريخ التقرير ${today()}</div>
+ <div class="grid c4" style="margin-top:10px"><div class="kpi"><div class="l">المستحق في الفترة</div><div class="v">${fmt(T.due)}</div></div><div class="kpi grn"><div class="l">الدفعات في الفترة</div><div class="v">${fmt(T.pay)}</div></div><div class="kpi amb"><div class="l">الرصيد حتى نهاية الفترة</div><div class="v">${fmt(T.cum)}</div></div><div class="kpi"><div class="l">عدد الحركات${hasInv?' (يشمل الفواتير)':''}</div><div class="v">${T.n}</div></div></div></div>
+ <div class="card"><div class="sec">الحركة الشهرية (مستحق مقابل دفعات)</div>${dynColChart(D.mon)}</div>
+ <div class="grid c2"><div class="card"><div class="sec">أعلى أرصدة مستحقة (حتى نهاية الفترة)</div>${barsHTML(top)}</div><div class="card"><div class="sec">المستحق حسب المشروع</div>${barsHTML(mTop)}</div></div>
+ <div class="grid c2"><div class="card"><div class="sec">الدفعات حسب المشروع</div>${barsHTML(pTop,{c:'#d97706'})}</div><div class="card"><div class="sec">المستحق حسب القسم</div>${barsHTML(sc,{c:'#475569'})}</div></div>
+ <div class="card"><div class="sec">جدول الأطراف</div>${D.rows.length?`<div style="overflow-x:auto"><table><tr><th>الطرف</th><th>النوع</th><th>القسم</th><th>مستحق الفترة</th>${hasContr?'<th>ضريبة</th><th>استقطاعات</th>':''}<th>دفعات الفترة</th>${hasInv?'<th>فواتير (معلومة)</th>':''}<th>الرصيد حتى نهاية الفترة</th></tr>
+ ${D.rows.map(r=>`<tr><td><b>${esc(r.p.name)}</b></td><td>${DTL[r.p.type]}</td><td>${esc(r.p.sec||'-')}</td><td class="num">${fmt(r.due)}</td>${hasContr?`<td class="num">${fmt(r.vat)}</td><td class="num">${fmt(r.ded)}</td>`:''}<td class="num">${fmt(r.pay)}</td>${hasInv?`<td class="num">${fmt(r.inv)}</td>`:''}<td class="num"><b>${fmt(r.cum)}</b></td></tr>`).join('')}
+ <tr style="background:#f1f5f9;font-weight:700"><td colspan="3">الإجمالي (${D.rows.length} طرف)</td><td class="num">${fmt(T.due)}</td>${hasContr?`<td class="num">${fmt(T.vat)}</td><td class="num">${fmt(T.ded)}</td>`:''}<td class="num">${fmt(T.pay)}</td>${hasInv?`<td class="num">${fmt(T.inv)}</td>`:''}<td class="num">${fmt(T.cum)}</td></tr></table></div>`:'<div class="empty">لا توجد بيانات بهذه الاختيارات</div>'}
+ <div class="mut" style="margin-top:6px">الرصيد = المستحق − الدفعات من أول تعامل حتى نهاية الفترة، للبنود المختارة فقط. الفواتير معلومة ولا تدخل الرصيد.</div></div>
+ <div class="card"><div class="sec">تفاصيل الحركات${D.det.length>300?' (أول 300 حركة، الباقي في Excel)':''}</div>${D.det.length?`<div style="overflow-x:auto"><table><tr><th>التاريخ</th><th>الطرف</th><th>البند</th><th>المشروع</th><th>المبلغ</th><th>بيان</th></tr>${D.det.slice(0,300).map(x=>`<tr><td>${x.t.date}</td><td>${esc(x.p.name)}</td><td>${x.t.kind==='cert'&&x.t.asInv?'فاتورة/مستخلص':DKL[x.t.kind]||x.t.kind}</td><td>${esc(projName(x.t.proj))}</td><td class="num">${fmt(x.t.kind==='inv'?x.inf:x.t.kind==='pay'?x.pay:x.d)}</td><td>${esc(x.t.note||'')}</td></tr>`).join('')}</table></div>`:'<div class="empty">لا توجد حركات</div>'}</div>`}
+function dynXlsx(){dynRead();const D=dynCalc(),F=DYN;
+ const pn=F.proj?projName(F.proj):'كل المشاريع',per=(F.from||F.to)?`${F.from||'البداية'} → ${F.to||'اليوم'}`:'كل الفترات';
+ const sum=[['تقرير مخصص'],['الفترة',per],['المشروع',pn],['الحسابات',Object.keys(DKL).filter(k=>F.kinds[k]).map(k=>DKL[k]).join(' + ')],['تاريخ التقرير',today()],[],['البند','القيمة'],['المستحق في الفترة',D.T.due],['الدفعات في الفترة',D.T.pay],['الرصيد حتى نهاية الفترة',D.T.cum],['عدد الحركات',D.T.n]];
+ const par=[['الطرف','النوع','القسم','مستحق الفترة','ضريبة','استقطاعات','دفعات الفترة','فواتير (معلومة)','الرصيد حتى نهاية الفترة']].concat(D.rows.map(r=>[r.p.name,DTL[r.p.type],r.p.sec||'',r.due,r.vat,r.ded,r.pay,r.inv,r.cum]));
+ par.push(['الإجمالي','','',D.T.due,D.T.vat,D.T.ded,D.T.pay,D.T.inv,D.T.cum]);
+ const mo=[['الشهر','مستحق','دفعات']].concat(Object.keys(D.mon).sort().map(k=>[k,D.mon[k].d,D.mon[k].p]));
+ const pr=[['المشروع','مستحق','دفعات']].concat(Object.keys(D.prj).map(k=>[projName(k),D.prj[k].d,D.prj[k].p]));
+ const dt=[['التاريخ','الطرف','النوع','البند','المشروع','المبلغ','ضريبة','استقطاعات','بيان']].concat(D.det.map(x=>[x.t.date,x.p.name,DTL[x.p.type],DKL[x.t.kind]||x.t.kind,projName(x.t.proj),x.t.kind==='inv'?x.inf:x.t.kind==='pay'?x.pay:x.d,x.vat||'',x.ded||'',x.t.note||'']));
+ const blob=xlsxBuild([{name:'ملخص',rows:sum,widths:[28,34]},{name:'الأطراف',rows:par,widths:[34,10,12,16,12,14,16,16,22]},{name:'حسب الشهر',rows:mo,widths:[12,16,16]},{name:'حسب المشروع',rows:pr,widths:[30,16,16]},{name:'الحركات',rows:dt,widths:[12,30,10,16,24,16,12,14,30]}]);
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='report-'+today()+'.xlsx';document.body.appendChild(a);a.click();a.remove()}
 // ============ تشغيل ============
 document.getElementById('lock').style.display='flex';
 setTimeout(()=>document.getElementById('lockPass').focus(),100);
