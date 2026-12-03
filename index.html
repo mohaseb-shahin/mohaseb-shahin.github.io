@@ -121,7 +121,7 @@ a{color:var(--pri)}
 </head>
 <body>
 <div id="lock" class="lock"><div class="box"><h1>برنامج محاسبة المقاولين والموردين</h1><p>بياناتك مشفرة ومحفوظة على السيرفر وتظهر على أي جهاز.<br>أول مرة تفتح البرنامج؟ اكتب أي كلمة سر تعجبك واحفظها كويس — هتدخل بيها من كل أجهزتك بعد كده.</p><input id="lockPass" type="password" placeholder="كلمة السر" onkeydown="if(event.key==='Enter')unlock()"><button class="btn" style="width:100%" onclick="unlock()">دخول</button><div class="err" id="lockErr"></div></div></div>
-<header><h1>برنامج محاسبة المقاولين والموردين</h1><p>مستخلصات · دفعات · استقطاعات · أوامر توريد · عهد<span id="saveStatus"></span> <a href="#" onclick="location.replace(location.pathname+'?v='+Date.now());return false" style="color:#fff;margin-inline-start:10px;font-size:12px;text-decoration:underline">🔄 تحديث (إصدار 02-12)</a></p></header>
+<header><h1>برنامج محاسبة المقاولين والموردين</h1><p>مستخلصات · دفعات · استقطاعات · أوامر توريد · عهد<span id="saveStatus"></span> <a href="#" onclick="location.replace(location.pathname+'?v='+Date.now());return false" style="color:#fff;margin-inline-start:10px;font-size:12px;text-decoration:underline">🔄 تحديث (إصدار 03-12)</a></p></header>
 <nav id="nav"></nav>
 <main id="main"></main>
 <dialog id="dlg"><div class="dhead"><b id="dlgTitle"></b><button onclick="dlg.close()">✕</button></div><div class="dbody" id="dlgBody"></div></dialog>
@@ -273,7 +273,7 @@ function curRead(a){const sel=document.getElementById('f_cur');if(!sel||sel.valu
 
 // ============ التنقل ============
 const TABS=[['dash','الرئيسية'],['charts','الرسوم'],['contractors','المقاولون'],['suppliers','الموردون'],['saraki','السراكي'],['custody','العهد'],['stmt','كشف حساب'],['projects','المشاريع'],['reports','التقارير'],['dyn','تقارير ديناميكية'],['rs','تقرير الموردين'],['rc','تقرير المقاولين'],['fx','فروق العملة'],['tools','الأدوات'],['alerts','التنبيهات'],['settings','الإعدادات']];
-let cur='dash',stmtPid='',stmtProj='',fltQ='',fltProj='';
+let cur='dash',stmtPid='',stmtProj='',fltQ='',fltProj='',stmtQ='',dynQ='';
 function go(t){cur=t;try{history.replaceState(null,'','#'+t+(t==='stmt'&&stmtPid?':'+stmtPid:''))}catch(e){}render()}
 const dlg=document.getElementById('dlg'),dlgBody=document.getElementById('dlgBody'),dlgTitle=document.getElementById('dlgTitle');
 function openDlg(title,html){dlgTitle.textContent=title;dlgBody.innerHTML=html;dlg.showModal()}
@@ -429,10 +429,12 @@ function renderCharts(){
  ${card('أعلى المقاولين مع أقسامهم',`<div style="overflow-x:auto"><table><tr><th>المقاول</th><th>القسم</th><th>الدفعات</th></tr>${top(ct,10).map(x=>`<tr><td><b>${esc(x.l)}</b></td><td>${esc(x.s||'-')}</td><td class="num">${fmt(x.v)}</td></tr>`).join('')}</table></div>`)}`}
 
 // ============ كشف الحساب ============
+function stmtOpts(){return S.parties.filter(x=>!stmtQ||x.name.includes(stmtQ)||x.code.includes(stmtQ)).map(x=>`<option value="${x.id}" ${x.id===stmtPid?'selected':''}>${x.type==='contractor'?'م':x.type==='saraki'?'س':'و'} ${x.code} — ${esc(x.name)}</option>`).join('')}
+function stmtSelFill(){const e=document.getElementById('stmt_sel');if(e)e.innerHTML='<option value="">اختر المقاول أو المورد…</option>'+stmtOpts()}
 function renderStmt(){
  const p=party(stmtPid);
- const opts=S.parties.map(x=>`<option value="${x.id}" ${x.id===stmtPid?'selected':''}>${x.type==='contractor'?'م':x.type==='saraki'?'س':'و'} ${x.code} — ${esc(x.name)}</option>`).join('');
- if(!p){main.innerHTML=`<div class="card"><h2>كشف حساب</h2><div class="bar"><select style="max-width:340px" onchange="stmtPid=this.value;renderStmt()"><option value="">اختر المقاول أو المورد…</option>${opts}</select></div><div class="empty">اختر طرفاً لعرض كشف حسابه وطباعته</div></div>`;return}
+ const opts=stmtOpts();
+ if(!p){main.innerHTML=`<div class="card"><h2>كشف حساب</h2><div class="bar"><input style="max-width:200px" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stmtQ)}" oninput="stmtQ=this.value;stmtSelFill()"><select id="stmt_sel" style="max-width:340px" onchange="stmtPid=this.value;renderStmt()"><option value="">اختر المقاول أو المورد…</option>${opts}</select></div><div class="empty">اكتب جزء من اسم الطرف أو كوده في خانة البحث عشان يظهر بسرعة، وبعدين اختاره من القائمة</div></div>`;return}
  const isC=p.type==='contractor',isS=p.type==='saraki';
  const txns=pTxns(p.id,stmtProj).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
  const T=isC?cTotals(txns):isS?sarTotals(txns):sTotals(txns);
@@ -455,7 +457,7 @@ function renderStmt(){
  const dedSum={};txns.forEach(t=>(t.ded||[]).forEach(d=>{dedSum[d.t]=(dedSum[d.t]||0)+d.a}));
  main.innerHTML=`
  <div class="card noprint"><div class="bar">
-  <select style="max-width:340px" onchange="stmtPid=this.value;renderStmt()">${opts}</select>
+  <input style="max-width:200px" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(stmtQ)}" oninput="stmtQ=this.value;stmtSelFill()"><select id="stmt_sel" style="max-width:340px" onchange="stmtPid=this.value;renderStmt()"><option value="">اختر المقاول أو المورد…</option>${opts}</select>
   <select style="max-width:160px" onchange="stmtProj=this.value;renderStmt()"><option value="">كل المشاريع</option>${S.projects.map(x=>`<option value="${x.id}" ${stmtProj===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
   <span class="sp"></span>
   ${isC?`<button class="btn" onclick="addCert('${p.id}')">+ مستخلص</button><button class="btn ghost" onclick="addCumCert('${p.id}')">+ تسوية مستخلص</button>`:isS?`<button class="btn" onclick="addMadin('${p.id}')">+ مدين</button>`:`<button class="btn" onclick="addOrder('${p.id}')">+ أمر توريد</button>`}
@@ -1106,9 +1108,10 @@ function dynRead(){const g=id=>{const e=document.getElementById(id);return e?e.v
 function dynPreset(i){const p=DPRESETS[i];const f=JSON.parse(JSON.stringify(p.f));
  f.from=f.from==='M'?dMonthStart():f.from==='D90'?dDaysAgo(90):f.from;
  Object.assign(DYN,f);DYN.kinds=Object.assign({cert:0,order:0,madin:0,adj:0,pay:0,inv:0},f.kinds);DYN.title=p.t;renderDyn()}
-function dynPartyOpts(){const ps=S.parties.filter(p=>(!DYN.type||p.type===DYN.type)&&(!DYN.sec||p.sec===DYN.sec)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+function dynPartyOpts(){const ps=S.parties.filter(p=>(!DYN.type||p.type===DYN.type)&&(!DYN.sec||p.sec===DYN.sec)&&(!dynQ||p.name.includes(dynQ)||p.code.includes(dynQ))).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
  return '<option value="">كل الأطراف</option>'+ps.map(p=>`<option value="${p.id}" ${DYN.pid===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}
 function dynTypeChanged(){dynRead();DYN.pid='';const e=document.getElementById('dy_pid');if(e)e.innerHTML=dynPartyOpts()}
+function dynPidFill(){const e=document.getElementById('dy_pid');if(e)e.innerHTML=dynPartyOpts()}
 function dynCalc(){
  const F=DYN,inP=t=>(!F.from||t.date>=F.from)&&(!F.to||t.date<=F.to);
  const rows=[],det=[],mon={},prj={},sec={};
@@ -1140,7 +1143,7 @@ function renderDyn(){
  <div><label>المشروع</label><select id="dy_proj"><option value="">كل المشاريع</option>${projOpts(DYN.proj)}</select></div>
  <div><label>القسم</label><select id="dy_sec" onchange="dynTypeChanged()"><option value="">كل الأقسام</option>${secs.map(x=>`<option ${DYN.sec===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div>
  <div class="frow c2"><div><label>نوع الطرف</label><select id="dy_type" onchange="dynTypeChanged()"><option value="">الكل</option>${Object.keys(DTL).map(k=>`<option value="${k}" ${DYN.type===k?'selected':''}>${DTL[k]}</option>`).join('')}</select></div>
- <div><label>الطرف</label><select id="dy_pid">${dynPartyOpts()}</select></div></div>
+ <div><label>الطرف</label><input style="margin-bottom:4px" placeholder="🔍 ابحث بالاسم أو الكود" value="${esc(dynQ)}" oninput="dynQ=this.value;dynPidFill()"><select id="dy_pid">${dynPartyOpts()}</select></div></div>
  <div><label>الحسابات (البنود المحسوبة)</label><div class="bar" style="flex-wrap:wrap;gap:14px;margin-top:4px">${Object.keys(DKL).map(k=>`<label style="display:flex;gap:4px;align-items:center;font-size:13.5px"><input type="checkbox" id="dy_k_${k}" ${DYN.kinds[k]?'checked':''}> ${DKL[k]}</label>`).join('')}</div></div>
  <div class="bar" style="margin-top:12px"><button class="btn" onclick="dynRun()">إنشاء التقرير</button><button class="btn ghost" onclick="window.print()">🖨 طباعة</button><button class="btn ghost" onclick="dynXlsx()">⬇ Excel</button></div></div>
  <div id="dynOut"></div>`;
